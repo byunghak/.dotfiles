@@ -150,6 +150,7 @@ def _flush_prompt(pane: str) -> str:
     return (
         "[idle-clear] 캐시 만료 전에 이 세션을 /clear 한다. 상태 파일을 지금 상태로 갱신하고"
         "(진행 중 질문·기다리는 worker·다음 확인할 것, 바뀐 것이 없으면 touch), "
+        "끝난 항목은 같은 폴더의 <group>-status-archive.md 끝에 옮겨 상태 파일을 150줄 안으로 줄이고, "
         f"`tmux set -p -t {pane} {_STATUS_FILE} <상태 파일 절대 경로>` 를 실행한 뒤 다른 일 없이 턴을 끝낼 것."
     )
 

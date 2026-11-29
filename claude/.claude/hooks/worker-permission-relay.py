@@ -22,7 +22,6 @@ WORKER_MARK = "-worker-"
 ORCHESTRATOR_SUFFIX = "-orchestrator"
 PLAN_EDIT_TOOLS = ("Edit", "Write", "MultiEdit")
 RELAY_TAG = "[worker-permission]"
-SUMMARY_MAX_CHARS = 160
 TMUX_TIMEOUT_SECONDS = 3
 PANE_READY_SCRIPT = Path.home() / ".dotfiles/tmux/claude-pane-ready.sh"
 QUEUE_DIR = Path.home() / ".claude/state/worker-permission-queue"
@@ -52,10 +51,8 @@ def handle_permission_request(hook_input: dict, pane: str) -> None:
     if orchestrator_pane is None:
         # 중계할 곳이 없으면 평소 창을 그대로 둔다
         return
-    relay_line = (
-        f"{RELAY_TAG} {session_name} ({pane}) 권한 대기: "
-        f"{hook_input['tool_name']} {summarize_tool_input(hook_input['tool_input'])}"
-    )
+    # 명령 원문은 넣지 않는다 — worker 가 만든 글이 orchestrator prompt 에 섞이지 않게, 원문은 orchestrator 가 창에서 읽는다
+    relay_line = f"{RELAY_TAG} {session_name} ({pane}) 권한 대기: {hook_input['tool_name']}"
     if pane_ready(orchestrator_pane):
         send_prompt(orchestrator_pane, relay_line)
     else:
@@ -85,21 +82,14 @@ def is_own_plan_edit(hook_input: dict) -> bool:
     repo_root = git_toplevel(hook_input["cwd"])
     if repo_root is None:
         return False
-    plans_dir = (Path(repo_root) / ".claude/plans").resolve()
-    target = Path(file_path).resolve()
-    return target.is_relative_to(plans_dir) and target.suffix == ".md"
-
-
-def summarize_tool_input(tool_input: dict) -> str:
-    raw = (
-        tool_input.get("command")
-        or tool_input.get("file_path")
-        or json.dumps(tool_input, ensure_ascii=False)
-    )
-    one_line = " ".join(str(raw).split())
-    if len(one_line) <= SUMMARY_MAX_CHARS:
-        return one_line
-    return one_line[: SUMMARY_MAX_CHARS - 1] + "…"
+    plans_dir = Path(repo_root).resolve() / ".claude/plans"
+    # .claude·plans 가 symlink 면 저장소 밖을 가리킬 수 있어 허용하지 않는다
+    if plans_dir.resolve() != plans_dir:
+        return False
+    target = Path(file_path)
+    if target.is_symlink():
+        return False
+    return target.resolve().is_relative_to(plans_dir) and target.suffix == ".md"
 
 
 def print_allow() -> None:

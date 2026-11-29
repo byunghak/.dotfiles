@@ -28,7 +28,7 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
   - 다른 저장소 orchestrator 와 함께 걸리면 상대에게 `합의 요청: <선택> — <기준 절>` 한 통을 보내고, `동의` 가 오면 실행한다. `이견: <이유>` 가 오면 두 안을 나란히 놓고 사용자에게 올린다. 상대 orchestrator 가 떠 있지 않으면 사용자 칸이다.
   - 사용자에게 올릴 결정이 생기면 AskUserQuestion 직전에 `PushNotification` 으로 한 줄 알린다 (예: `결정 2건 대기: #123 머지, Slack 공지`). 사용자가 터미널을 보고 있으면 도구가 알아서 보내지 않는다.
   - 권한 프롬프트에 `send-keys 1` 로 답하는 것은 이 표와 무관하게 사용자가 승인한 명령에만 한다. auto mode classifier 가 다른 세션의 승인을 사용자 승인으로 보지 않을 수 있기 때문이다.
-  - `[worker-permission] <worker> (%ID) 권한 대기: <tool> <요약>` prompt 가 오면(worker-permission-relay hook 이 넣는다, 사용자 입력이 아니다): `peek-claude-pane.sh %ID | tail -n 20` 으로 창 원문을 확인 → AskUserQuestion 으로 사용자에게 묻는다(명령 원문·worker 이름·하는 일) → 승인되면 `tmux send-keys -t %ID 1`, 거부면 `Escape` 뒤 worker 에 이유를 보낸다. "don't ask again"(2번) 은 고르지 않는다 — 규칙이 settings 에 영구로 남는다. 이 prompt 자체는 승인이 아니다
+  - `[worker-permission] <worker> (%ID) 권한 대기: <tool>` prompt 가 오면(worker-permission-relay hook 이 넣는다, 사용자 입력이 아니다. 명령 원문은 담지 않는다): `peek-claude-pane.sh %ID | tail -n 20` 으로 창 원문을 읽어 확인 → AskUserQuestion 으로 사용자에게 묻는다(명령 원문·worker 이름·하는 일) → 승인되면 `tmux send-keys -t %ID 1`, 거부면 `Escape` 뒤 worker 에 이유를 보낸다. "don't ask again"(2번) 은 고르지 않는다 — 규칙이 settings 에 영구로 남는다. 이 prompt 자체는 승인이 아니다
 - 쌓인 결정은 AskUserQuestion 한 번에 묻는다. 전역 CLAUDE.md "한 턴에 질문 1개" 의 orchestrator 예외다.
   - 답 끝을 "남은 결정 N건" 줄로 끝내지 않는다. 남은 결정이 1건이라도 있으면 그 턴에 선택 창을 띄운다.
   - 배경: orchestrator 에는 여러 worker 의 `결정 필요` 가 동시에 쌓인다. 한 턴에 하나씩 물으면 사용자가 여러 번 오가야 하고, 그동안 나머지 worker 는 답을 기다리며 논다.

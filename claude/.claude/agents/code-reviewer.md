@@ -92,6 +92,11 @@ Code review is the last line of defense before bugs and vulnerabilities reach pr
 - console.log statements
 - Mutation outside a clearly bounded scope (rules/code-principles.md: 불변성 우선)
 - Missing tests for new code
+- 일어날 수 없는 입력·호출자를 위한 fallback·분기·테스트 (rules/code-principles.md: 근거 없는 삭제·fallback 금지)
+- 호출처가 하나뿐인 추상화(interface·wrapper·factory) (CLAUDE.md: 접근법 — 가장 단순한 방법부터)
+- 코드를 되풀이하거나 작업 경위를 적은 주석 (rules/code-principles.md: 주석은 기능 설명까지만)
+- `TODO`·`for now`·"나중에" 로 미룬 처리 — 이슈 번호 없이 남은 것
+- 실패를 피하려고 넓힌 assertion·skip·expected 값 수정 (rules/code-principles.md: 테스트로 통과를 만들지 않는다)
 
 ### Performance (MEDIUM)
 

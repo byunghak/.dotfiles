@@ -350,6 +350,11 @@
             "type": "command",
             "command": "~/.claude/hooks/tmux-pane-claude.sh",
             "timeout": 5
+          },
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/memory-index-check.py",
+            "timeout": 5
           }
         ]
       }

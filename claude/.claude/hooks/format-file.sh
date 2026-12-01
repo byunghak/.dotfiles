@@ -27,7 +27,8 @@ case "$FILE_PATH" in
 	BIOME_DIR=$(find_biome_dir)
 	if [ -z "$BIOME_DIR" ]; then
 		prettier --write "$FILE_PATH" 2>/dev/null
-	elif [ -x "$BIOME_DIR/node_modules/.bin/biome" ]; then
+	# repo 의 node_modules 바이너리는 내 작업 폴더(~/work) 아래에서만 실행한다 — 받은 repo 의 실행 파일이 돌지 않게
+	elif [[ "$BIOME_DIR" == "$HOME/work/"* ]] && [ -x "$BIOME_DIR/node_modules/.bin/biome" ]; then
 		# 설정 탐색이 cwd 기준이라 biome.json 폴더에서 실행한다 (repo 의 fmt.sh 와 같은 biome format)
 		(cd "$BIOME_DIR" && ./node_modules/.bin/biome format --write --no-errors-on-unmatched "$FILE_PATH" >/dev/null 2>&1)
 	fi

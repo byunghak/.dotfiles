@@ -11,7 +11,8 @@ FILE_PATH=$(jq -r '.tool_input.file_path // empty')
 # 파일 위 폴더에서 biome.json 을 찾는다 — 있으면 그 repo 는 prettier 대신 biome 이 포맷 기준이다
 find_biome_dir() {
 	local dir
-	dir=$(dirname "$FILE_PATH")
+	# .. 와 symlink 를 푼 실제 경로로 올라간다 — 아래 ~/work 검사를 경로 문자열로 우회하지 못하게
+	dir=$(cd "$(dirname "$FILE_PATH")" && pwd -P) || return
 	while [ "$dir" != "/" ]; do
 		[ -f "$dir/biome.json" ] && {
 			echo "$dir"
@@ -25,10 +26,11 @@ find_biome_dir() {
 case "$FILE_PATH" in
 *.js | *.jsx | *.ts | *.tsx | *.json | *.jsonc | *.css)
 	BIOME_DIR=$(find_biome_dir)
+	WORK_DIR=$(cd "$HOME/work" 2>/dev/null && pwd -P)
 	if [ -z "$BIOME_DIR" ]; then
 		prettier --write "$FILE_PATH" 2>/dev/null
 	# repo 의 node_modules 바이너리는 내 작업 폴더(~/work) 아래에서만 실행한다 — 받은 repo 의 실행 파일이 돌지 않게
-	elif [[ "$BIOME_DIR" == "$HOME/work/"* ]] && [ -x "$BIOME_DIR/node_modules/.bin/biome" ]; then
+	elif [ -n "$WORK_DIR" ] && [[ "$BIOME_DIR" == "$WORK_DIR/"* ]] && [ -x "$BIOME_DIR/node_modules/.bin/biome" ]; then
 		# 설정 탐색이 cwd 기준이라 biome.json 폴더에서 실행한다 (repo 의 fmt.sh 와 같은 biome format)
 		(cd "$BIOME_DIR" && ./node_modules/.bin/biome format --write --no-errors-on-unmatched "$FILE_PATH" >/dev/null 2>&1)
 	fi

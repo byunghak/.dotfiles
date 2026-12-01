@@ -44,15 +44,14 @@ stow claude   # ~/.claude/{CLAUDE.md,settings.json,agents,skills,hooks,rules,ref
 
 `agents/<name>.md`. Skill 에서 dispatch 하거나 `Agent` tool 의 `subagent_type` 으로 부릅니다.
 
-| Agent               | model · effort  | 용도                                                                             |
-| ------------------- | --------------- | -------------------------------------------------------------------------------- |
-| `architect`         | opus · high     | 설계 결정, 근본 원인 진단                                                        |
-| `code-reviewer`     | opus · high     | 범용 코드 리뷰. Rust diff 면 `references/rust-review-patterns.md` 품질 절을 읽음 |
-| `security-reviewer` | opus · max      | 보안 취약점 리뷰. Rust diff 면 같은 파일의 보안 절을 읽음                        |
-| `database-reviewer` | opus · high     | 스키마·쿼리·마이그레이션 리뷰                                                    |
-| `pm-code-agent`     | opus · high     | 코드 작업 spec 규모 판단·PR 분리                                                 |
-| `pm-write-agent`    | sonnet · medium | 글 주제 범위 판단                                                                |
-| `github-ship`       | sonnet · medium | ship 파이프라인 실행                                                             |
+| Agent               | model · effort  | 용도                                                                                                                             |
+| ------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `architect`         | opus · high     | 설계 결정, 근본 원인 진단                                                                                                        |
+| `code-reviewer`     | opus · high     | 범용 코드 리뷰. Rust diff 면 `references/rust-review-patterns.md` 품질 절, SQL·스키마 diff 면 `references/review-sql.md` 를 읽음 |
+| `security-reviewer` | opus · max      | 보안 취약점 리뷰. Rust diff 면 같은 파일의 보안 절을 읽음                                                                        |
+| `pm-code-agent`     | opus · high     | 코드 작업 spec 규모 판단·PR 분리                                                                                                 |
+| `pm-write-agent`    | sonnet · medium | 글 주제 범위 판단                                                                                                                |
+| `github-ship`       | sonnet · medium | ship 파이프라인 실행                                                                                                             |
 
 - 프로젝트 전용 reviewer(예: 언어·인프라별 사고 이력 체크리스트)는 프로젝트 `.claude/agents/` 에 두고, 일반 버그·설계·테스트는 이 `code-reviewer` 몫으로 나눕니다.
 

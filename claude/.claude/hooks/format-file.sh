@@ -8,9 +8,35 @@ export PATH="$HOME/.local/share/nvim/mason/bin:$PATH"
 FILE_PATH=$(jq -r '.tool_input.file_path // empty')
 [ -z "$FILE_PATH" ] || [ ! -f "$FILE_PATH" ] && exit 0
 
+# 파일 위 폴더에서 biome.json 을 찾는다 — 있으면 그 repo 는 prettier 대신 biome 이 포맷 기준이다
+find_biome_dir() {
+	local dir
+	dir=$(dirname "$FILE_PATH")
+	while [ "$dir" != "/" ]; do
+		[ -f "$dir/biome.json" ] && {
+			echo "$dir"
+			return
+		}
+		[ -e "$dir/.git" ] && return
+		dir=$(dirname "$dir")
+	done
+}
+
 case "$FILE_PATH" in
-*.js | *.jsx | *.ts | *.tsx | *.json | *.css | *.scss | *.html | *.yaml | *.yml | *.md | *.mdx | *.graphql)
+*.js | *.jsx | *.ts | *.tsx | *.json | *.jsonc | *.css)
+	BIOME_DIR=$(find_biome_dir)
+	if [ -z "$BIOME_DIR" ]; then
+		prettier --write "$FILE_PATH" 2>/dev/null
+	elif [ -x "$BIOME_DIR/node_modules/.bin/biome" ]; then
+		# 설정 탐색이 cwd 기준이라 biome.json 폴더에서 실행한다 (repo 의 fmt.sh 와 같은 biome format)
+		(cd "$BIOME_DIR" && ./node_modules/.bin/biome format --write --no-errors-on-unmatched "$FILE_PATH" >/dev/null 2>&1)
+	fi
+	;;
+*.scss | *.html | *.yaml | *.yml | *.md | *.mdx | *.graphql)
 	prettier --write "$FILE_PATH" 2>/dev/null
+	;;
+*.tf | *.tfvars)
+	terraform fmt "$FILE_PATH" >/dev/null 2>&1
 	;;
 *.lua)
 	stylua "$FILE_PATH" 2>/dev/null

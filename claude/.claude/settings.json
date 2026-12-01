@@ -8,7 +8,7 @@
   "permissions": {
     "allow": [
       "Bash(xcrun simctl shutdown:*)",
-      "Bash(codex review:*)",
+      "Bash(codex review --base:*)",
       "Read(*)",
       "Write(*)",
       "Edit(*)",

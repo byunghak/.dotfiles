@@ -115,6 +115,8 @@ Code review is the last line of defense before bugs and vulnerabilities reach pr
 
 diff 에 `.rs` 파일이 있으면 `~/.claude/references/rust-review-patterns.md` 의 "품질 관점" 절을 읽고 우선 검토한다.
 
+diff 에 `.sql`·migration·스키마 파일이 있으면 `~/.claude/references/review-sql.md` 를 읽고 그 체크리스트로 함께 검토한다.
+
 ## Self-Evolution Protocol
 
 작업 완료 후, 다음을 수행한다:

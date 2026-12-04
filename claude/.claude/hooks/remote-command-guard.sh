@@ -132,7 +132,7 @@ def command_segments(text):
     segments.append("".join(current))
     # 명령 앞에 붙는 환경변수 대입·감싸는 명령은 건너뛰고 실제 명령 이름부터 보게 한다 (sudo 는 그 자체가 차단 대상이라 두지 않음)
     wrapper = re.compile(
-        r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+|rtk\s+|command\s+|nohup\s+|time\s+|doas\s+'
+        r'^\s*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+|rtk\s+|command\s+|nohup\s+|time\s+|doas\s+|exec\s+(?=[A-Za-z_/~.])'
         # 뒤에 실제 명령이 올 때만 감싸는 env 로 본다. 단독 env(환경변수 덤프)는 지우지 않아야 secret 패턴이 잡는다
         r'|env\s+(?:-\S+\s+)*(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?=\S)'
         r'|timeout\s+(?:-\S+\s+)*\S+\s+|nice\s+(?:-n\s+\S+\s+|-\S+\s+)*|xargs\s+(?:-\S+\s+)*)*'
@@ -167,6 +167,39 @@ def runs_at_command(patterns):
     if launches_nested_command:
         return any(record_match(pat, cmd) for pat in patterns)
     return any(record_match(pat, seg, re.match) for seg in segments for pat in patterns)
+
+
+def shell_c_runs_substitution(text):
+    """sh -c 가 받는 인자 범위(따옴표 밖의 ; & | 줄바꿈 전까지)에 $( 나 ` 가 있으면 True.
+
+    따옴표를 따라가므로 이어 붙인 인자('a'"$(id)")·-- ·$'…' 도 한 범위로 본다. 뒤에 오는 다른 명령의 $( 는 보지 않는다.
+    """
+    # macOS 는 대소문자를 가리지 않아 BASH 도 bash 로 실행된다
+    for found in re.finditer(r"\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-\S*c\b", text, re.IGNORECASE):
+        quote, index = None, found.end()
+        while index < len(text):
+            char = text[index]
+            if text.startswith("$(", index) or char == "`":
+                return True
+            if char == "\\" and quote != "'":
+                # 큰따옴표 안의 \$( 는 안쪽 셸에 $( 로 넘어가 실행된다
+                if text.startswith("$(", index + 1):
+                    return True
+                index += 2
+                continue
+            if quote:
+                if char == quote[-1]:
+                    quote = None
+            elif text.startswith("$'", index):
+                # $'…' 안에서는 \' 가 따옴표를 닫지 않는다 — 위 escape 처리가 적용되게 ' 와 다른 값으로 둔다
+                quote = "$'"
+                index += 1
+            elif char in "'\"":
+                quote = char
+            elif char in ";&|\n":
+                break
+            index += 1
+    return False
 
 
 blocked_reason = None
@@ -223,6 +256,8 @@ if not blocked_reason:
         r'/proc/self/',
         r'/proc/\d+/',
         r'/sys/class/',
+        # bash 의 /dev/tcp·/dev/udp 는 curl 없이 바로 외부 소켓을 연다
+        r'/dev/(?:tcp|udp)/',
     ]
     for pat in path_traversal_patterns:
         if record_match(pat, cmd_lower, flags=0):
@@ -319,18 +354,18 @@ if not blocked_reason:
     # exec 는 명령 위치(맨 앞·구분자·따옴표 뒤)에서만 본다. 문자열 전체 검사 때 docker/kubectl/pnpm exec 에 걸리지 않게
     injection_commands = [
         r'\beval\s',
-        r'(?:^|[;&|(`\'"]|\$\()\s*exec\s',
+        # exec <명령 이름> 만 감싸는 명령으로 벗겨 뒤 명령을 검사한다. 그 밖의 모양(fd 열기 exec 3<>…, 옵션·따옴표·\ 로 시작)은 막는다
+        r'(?:^|[;&|(`\'"]|\$\()\s*exec\s+(?![A-Za-z_/~.])',
         r'\bsource\s+/dev/',
     ]
     if runs_at_command(injection_commands):
         blocked_reason = "명령 주입 패턴 감지"
 if not blocked_reason:
     injection_patterns = [
-        r'\bbash\s+-c\s.*\$\(',
-        r'\bsh\s+-c\s.*\$\(',
         r'`[^`]*\$\([^)]+\)[^`]*`',
         # 뒤에 따옴표·| 가 붙으면 정규식 alternation('a|bash') 이지 셸로의 파이프가 아니다
-        r'\|\s*(?:ba|z|da|k)?sh\b(?![\'"|\w-])',
+        # 뒤에 따옴표·|·\| 가 붙으면 정규식 alternation 이다. | bash <스크립트 파일> 은 stdin 이 아니라 파일을 실행한다 (-s·-c 는 stdin·문자열 실행이라 제외)
+        r'\|\s*(?:ba|z|da|k)?sh\b(?![\'"|\w-])(?!\\\|)(?!(?:\s+-[abd-rt-z]+)*\s+[\w./~][\w./~-]*\.(?:sh|bash|zsh)(?:\s|$))',
         r'>\s*/dev/sd[a-z]',
         r'>\s*/dev/nvme',
         r'\bbase64\s+-d\s*\|\s*(sh|bash|zsh)',
@@ -338,7 +373,10 @@ if not blocked_reason:
     # 안쪽 명령을 실행하는 구조(bash -c "curl x | bash")면 따옴표가 닫히기 직전의 | bash 도 셸로의 파이프다
     if launches_nested_command:
         injection_patterns.append(r'\|\s*(?:ba|z|da|k)?sh[\'"]')
-    for pat in injection_patterns:
+    if shell_c_runs_substitution(command):
+        blocked_reason = "명령 주입 패턴 감지"
+        matched_pattern = "sh -c 인자 안의 $( 또는 `"
+    for pat in ([] if blocked_reason else injection_patterns):
         if record_match(pat, cmd_lower, flags=0):
             blocked_reason = "명령 주입 패턴 감지"
             break

@@ -8,6 +8,8 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
 시작할 때 `~/.claude/references/decision-table.md` 를 읽는다. 결정 규칙표와, worker 와 함께 지키는 공통 규칙(세션 이름, 무엇이 승인인지, 권한 프롬프트, 착수 인터뷰, `pr-ship-guard`, 설정 파일 수정, worker 의 background 꺼짐)이 있다. 아래는 orchestrator 쪽 동작이다.
 
 - 사용자에게 보이는 글(보고·상태 설명·AskUserQuestion)에서는 pane 을 테두리에 보이는 세션 이름(`brain-orchestrator`, `<group>-worker-<N>-<topic>`)으로 부른다. `%1`·`%345` 같은 pane ID 는 tmux 명령의 `-t` 인자와 상태 파일에만 쓰고, 상태 파일에는 `이름 (%ID)` 로 함께 적는다. pane 테두리에는 ID 가 보이지 않아 사용자가 어느 pane 인지 구분하지 못한다.
+- 사용자에게 보이는 글에서 처음 나오는 내부 이름(hook·skill·스크립트·설정 키·worker 가 쓴 조어·줄임말)에는 한 줄 풀이를 붙인다. worker 보고의 용어를 그대로 옮기지 않는다.
+- worker pane 이 사람을 기다리는 상태(권한 창·질문·턴 끝)가 될 때까지 지켜봐야 하면 `~/.dotfiles/tmux/wait-claude-pane.sh <pane>` 를 `run_in_background` 로 띄운다. 540초에 끊고 exit 1 을 내므로 그때 다시 부른다.
 - worker 의 착수 인터뷰 `결정 필요` 는 사용자에게 물어 답을 그대로 중계한다.
 - worker 가 `pr-ship-guard` deny 사유를 보내고 사용자가 "그대로 올림" 을 승인하면, 같은 명령을 자기 pane 에서 실행해 확인 창을 사용자에게 보인다.
 - worker 가 넘긴 skill·hook·CLAUDE.md·settings 수정안은 orchestrator 가 직접 고친다.

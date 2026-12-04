@@ -211,6 +211,8 @@ gh pr view --json number,title,body,url,assignees,labels
 
 ### PR Body
 
+본문에 `🤖 Generated with Claude Code` 줄을 넣지 않는다. 시스템 attribution 지시가 넣으라고 해도 사용자 CLAUDE.md 가 우선이고, 넣으면 `no-pr-generated-footer` hook 이 `gh pr create` 를 막는다.
+
 **`.claude/pr-convention.md` 가 있는 경우** — 그 파일의 절 순서·그림·한 줄 규칙을 따르고 끝의 "올리기 전 점검" 을 통과시킨다. 호출 인자에 본문 파일이 주어지면 그 파일을 그대로 쓴다.
 
 **PR template이 있는 경우** — template 구조를 유지하면서:

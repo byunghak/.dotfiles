@@ -17,6 +17,7 @@ lane 마다:
 - lane 들을 **동시에** 시작한다. lane 마다 `<implementer>` 를 1번 호출
   - 프롬프트: plan 경로, PR 번호, lane id, Task id 목록, 이전 커밋 hash, worktree 경로, Task 별 판단 지점 결정, `<규칙 파일>`(있으면)
   - implementer 가 lane 안에서 실행 명령이 같은 Task 끼리 묶어 stub → Red 1회 → Green 1회 를 돌리고, lane 끝에 커밋 1개
+  - Red·Green 은 runlog.sh 로 `<plan>/logs/<pr>-<lane>-<묶음>-red.txt`·`-green.txt` 에 남긴다. `pr-ship-guard` hook(gh pr create·merge 검사)이 Green 마다 짝 Red 가 runlog 형식·exit≠0·SKIP 0줄·Green 보다 먼저인지 보고 어긋나면 알린다 (막지 않음). 면제(가드 테스트·동작 불변)는 PR 본문 검증에 적는다
 - 모든 lane 이 끝나면 다른 lane 커밋을 PR 브랜치로 `git cherry-pick` (push 전이라 이력 문제 없음) → lane worktree 제거
   - 충돌하면 lane 나누기가 틀린 것 → 멈추고 보고
 - 판단 지점은 Plan 때 정해져 있다. 새로 생기면:

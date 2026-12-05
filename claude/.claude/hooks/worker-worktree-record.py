@@ -19,6 +19,12 @@ PATH_SEPARATOR = "|"
 # 값을 하나 더 받는 `git worktree add` 옵션 (경로 위치 인자를 찾을 때 건너뛴다)
 OPTIONS_WITH_VALUE = {"-b", "-B", "--orphan", "--reason"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
+# git 앞에 붙어도 git 을 그대로 실행하는 단어 — rtk hook 은 `git …` 을 `rtk git …` 으로 다시 쓴다
+GIT_WRAPPERS = {"rtk", "command"}
+ASSIGNMENT = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)=(.*)")
+VARIABLE_REFERENCE = re.compile(
+    r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))"
+)
 
 
 def main() -> None:
@@ -54,8 +60,15 @@ def main() -> None:
 def added_worktree_paths(command: str, cwd: str) -> list[str]:
     """명령 안의 `git [-C dir] worktree add [옵션] <경로>` 마다 절대 경로를 돌려준다."""
     paths = []
+    variables: dict[str, str] = {}
     for segment in re.split(r"&&|\|\||;|\n", command):
-        tokens = split_tokens(segment)
+        tokens = [expand_variables(token, variables) for token in split_tokens(segment)]
+        # 대입만 있는 조각(`S=/path`)은 뒤 조각의 `$S` 를 펼치는 데 쓴다
+        if tokens and all(ASSIGNMENT.fullmatch(token) for token in tokens):
+            for token in tokens:
+                name, value = token.split("=", 1)
+                variables[name] = value
+            continue
         # 같은 명령 안의 `cd <dir>` 는 뒤 조각의 상대 경로 기준을 바꾼다
         if len(tokens) >= 2 and tokens[0] == "cd":
             cwd = os.path.join(cwd, os.path.expanduser(tokens[1]))
@@ -72,6 +85,8 @@ def worktree_add_path(tokens: list[str], cwd: str) -> str | None:
     while git_index < len(tokens) and re.fullmatch(
         r"[A-Za-z_][A-Za-z0-9_]*=.*", tokens[git_index]
     ):
+        git_index += 1
+    while git_index < len(tokens) and tokens[git_index] in GIT_WRAPPERS:
         git_index += 1
     if git_index >= len(tokens) or tokens[git_index].rsplit("/", 1)[-1] != "git":
         return None
@@ -96,6 +111,14 @@ def worktree_add_path(tokens: list[str], cwd: str) -> str | None:
     if index >= len(tokens):
         return None
     return os.path.realpath(os.path.join(base_dir, os.path.expanduser(tokens[index])))
+
+
+def expand_variables(token: str, variables: dict[str, str]) -> str:
+    # 모르는 변수는 그대로 둔다 — 그런 경로는 디렉터리 확인에서 걸러진다
+    return VARIABLE_REFERENCE.sub(
+        lambda match: variables.get(match.group(1) or match.group(2), match.group(0)),
+        token,
+    )
 
 
 def split_tokens(segment: str) -> list[str]:

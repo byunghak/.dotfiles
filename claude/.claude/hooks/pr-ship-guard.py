@@ -9,6 +9,9 @@
      worktree 가 없는 브랜치·`.claude/plans` 가 없는 repo 는 /work 산출물이 아니라 보지 않는다.
      create 는 막지 않고 문제 목록을 모델에 알려 PR 본문 "검증" 에 적게 한다 (11-17 사용자).
      merge 도 증거 문제는 막지 않고 모델에 알린 뒤 분류기에 맡긴다.
+  1-1. Red 증거 (create·merge): 이 PR worktree(lane worktree `<PR worktree>-<lane>` 포함)에서 돈 runlog Green 로그
+     `<묶음>-green.txt` 마다 같은 이름의 `<묶음>-red.txt` 가 runlog 형식이고 exit≠0·SKIP 0줄·Green 보다 먼저인가.
+     알림만 한다 — 판정(allow·ask·분류기)은 바꾸지 않고 모델 문맥에 목록을 붙인다.
   2. 머지 base (merge): ask 는 main 머지와 infra/terraform/ 을 바꾸는 PR 뿐이다.
      develop·phasex/* 이고 증거가 맞으면 allow (develop 은 검증 로그를 실제로 본 경우만),
      그 밖·PR 조회 실패(셸 변수 지정자 등)는 분류기에 맡긴다. 변경 파일이 100개 이상이면 ask.
@@ -104,6 +107,11 @@ FMT_CHECK_SCRIPT = "scripts/fmt.sh"
 # hook timeout(settings 60s) 안에 증거 확인과 함께 끝나야 한다
 FMT_CHECK_TIMEOUT_SECONDS = 40
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+# /work implementer 의 묶음 로그 이름 `<pr>-<lane>-<묶음>-green.txt` — 짝 Red 는 `-red.txt`
+GREEN_LOG = re.compile(r"(?P<batch>.+-b\d+)-green\.txt")
+RUNLOG_TAIL = re.compile(r"exit=(?P<exit>\d+)(?: skip_lines=(?P<skips>\d+))?")
+# 알림 문맥이 길어지지 않게 Red 문제는 이만큼만 이름을 적고 나머지는 개수로
+RED_NOTICE_LIMIT = 10
 # 검증 코멘트의 통과 표시 — "미통과"·"불통과" 는 통과가 아니다
 PASSED = re.compile(r"(?<![미불])통과")
 
@@ -132,6 +140,24 @@ class Evidence:
 
     skipped: bool = False
     problems: list[str] = field(default_factory=list)
+    # Red 증거 문제 — 알림만 하고 판정에는 쓰지 않는다
+    red_problems: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class Judgement:
+    verdict: Verdict
+    reason: str
+    red_problems: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class RunlogRun:
+    """runlog.sh 로그 한 개: 첫 줄 `+ <명령>`, 둘째 줄 `+ cwd=<경로> …`, 끝 줄 `exit=<n> skip_lines=<n>`."""
+
+    cwd_line: str
+    exit_code: int
+    skip_lines: int
 
 
 def main() -> None:
@@ -148,23 +174,27 @@ def main() -> None:
     if not invocations:
         return
     judged = [_judge(invocation) for invocation in invocations]
-    deny_reasons = [reason for verdict, reason in judged if verdict is Verdict.DENY]
-    ask_reasons = [reason for verdict, reason in judged if verdict is Verdict.ASK]
-    warn_reasons = [reason for verdict, reason in judged if verdict is Verdict.WARN]
-    allow_reasons = [reason for verdict, reason in judged if verdict is Verdict.ALLOW]
+    deny_reasons = [j.reason for j in judged if j.verdict is Verdict.DENY]
+    ask_reasons = [j.reason for j in judged if j.verdict is Verdict.ASK]
+    warn_reasons = [j.reason for j in judged if j.verdict is Verdict.WARN]
+    allow_reasons = [j.reason for j in judged if j.verdict is Verdict.ALLOW]
+    red_notice = _red_notice([problem for j in judged for problem in j.red_problems])
     if deny_reasons:
-        _decide("deny", " / ".join(deny_reasons))
+        _decide("deny", " / ".join(deny_reasons), red_notice)
     elif ask_reasons:
-        _decide("ask", " / ".join(ask_reasons))
+        _decide("ask", " / ".join(ask_reasons), red_notice)
     elif allow_reasons and len(allow_reasons) == len(judged):
         if not _is_plain_merge(command):
             _warn(
-                f"gh pr merge 외 명령·셸 구문이 섞여 자동 허용하지 않고 분류기에 맡긴다: {command[:200]}"
+                f"gh pr merge 외 명령·셸 구문이 섞여 자동 허용하지 않고 분류기에 맡긴다: {command[:200]}",
+                red_notice,
             )
             return
-        _decide("allow", " / ".join(allow_reasons))
+        _decide("allow", " / ".join(allow_reasons), red_notice)
     elif warn_reasons:
-        _warn(" / ".join(warn_reasons))
+        _warn(" / ".join(warn_reasons), red_notice)
+    elif red_notice:
+        _warn(None, red_notice)
 
 
 def _is_plain_merge(command: str) -> bool:
@@ -175,35 +205,48 @@ def _is_plain_merge(command: str) -> bool:
     )
 
 
-def _judge(invocation: PrInvocation) -> tuple[Verdict, str]:
-    """(판정, 사유). create 는 증거만, merge 는 base 와 증거를 함께 본다."""
+def _judge(invocation: PrInvocation) -> Judgement:
+    """create 는 증거만, merge 는 base 와 증거를 함께 본다. Red 증거 문제는 판정과 따로 담는다."""
     selector, repo, head_flag = _parse_args(invocation.args)
     if invocation.action == "create":
         fmt_verdict = _fmt_check(invocation.directory)
         if fmt_verdict is not None:
-            return fmt_verdict
+            return Judgement(*fmt_verdict)
         branch = head_flag or _git(invocation.directory, "branch", "--show-current")
         head_time = (
-            _git(invocation.directory, "log", "-1", "--format=%ct", branch) if branch else None
+            _git(invocation.directory, "log", "-1", "--format=%ct", branch)
+            if branch
+            else None
         )
         evidence = _evidence(invocation.directory, branch, head_time)
-        if evidence.problems:
-            return (
-                Verdict.WARN,
-                f"gh pr create ({branch}): {'; '.join(evidence.problems)} → PR 본문 검증에 실패 사유(기존 실패 등)를 적는다",
-            )
-        return Verdict.DEFER, f"gh pr create ({branch}): 검증 로그 확인"
+        return Judgement(*_create_verdict(branch, evidence), evidence.red_problems)
     pr = _pr_view(selector, repo, invocation.directory)
     if pr is None:
-        return (
+        return Judgement(
             Verdict.WARN,
             f"gh pr merge {selector or ''}: PR 조회 실패 — base·검증을 확인하지 못해 분류기에 맡긴다",
         )
-    base, branch, head_oid = pr["baseRefName"], pr["headRefName"], pr["headRefOid"]
-    confirm_paths = [path for path in pr["files"] if path.startswith(CONFIRM_PATH_PREFIXES)]
+    branch, head_oid = pr["headRefName"], pr["headRefOid"]
     head_time = _git(invocation.directory, "show", "-s", "--format=%ct", head_oid)
     evidence = _evidence(invocation.directory, branch, head_time)
-    label = f"gh pr merge {selector or branch} ({branch} → {base})"
+    label = f"gh pr merge {selector or branch} ({branch} → {pr['baseRefName']})"
+    return Judgement(*_merge_verdict(pr, label, evidence), evidence.red_problems)
+
+
+def _create_verdict(branch: str | None, evidence: Evidence) -> tuple[Verdict, str]:
+    if evidence.problems:
+        return (
+            Verdict.WARN,
+            f"gh pr create ({branch}): {'; '.join(evidence.problems)} → PR 본문 검증에 실패 사유(기존 실패 등)를 적는다",
+        )
+    return Verdict.DEFER, f"gh pr create ({branch}): 검증 로그 확인"
+
+
+def _merge_verdict(pr: dict, label: str, evidence: Evidence) -> tuple[Verdict, str]:
+    base = pr["baseRefName"]
+    confirm_paths = [
+        path for path in pr["files"] if path.startswith(CONFIRM_PATH_PREFIXES)
+    ]
     if evidence.problems and _verified_by_comment(pr):
         evidence = Evidence()
         label += " 검증 코멘트 확인"
@@ -224,7 +267,10 @@ def _judge(invocation: PrInvocation) -> tuple[Verdict, str]:
     if evidence.problems:
         return Verdict.WARN, f"{label}: {'; '.join(evidence.problems)}"
     if base not in AUTO_MERGE_BASES and not base.startswith(AUTO_MERGE_PREFIX):
-        return Verdict.WARN, f"{label}: base={base} 는 develop·phasex/* 가 아니라 분류기에 맡긴다"
+        return (
+            Verdict.WARN,
+            f"{label}: base={base} 는 develop·phasex/* 가 아니라 분류기에 맡긴다",
+        )
     if base in AUTO_MERGE_BASES and evidence.skipped:
         return (
             Verdict.WARN,
@@ -256,7 +302,9 @@ def _fmt_check(directory: str) -> tuple[Verdict, str] | None:
         )
     if completed.returncode == 0:
         return None
-    tail = ANSI_ESCAPE.sub("", (completed.stdout + completed.stderr).strip()).splitlines()[-8:]
+    tail = ANSI_ESCAPE.sub(
+        "", (completed.stdout + completed.stderr).strip()
+    ).splitlines()[-8:]
     return (
         Verdict.DENY,
         f"gh pr create ({root}): {FMT_CHECK_SCRIPT} --check exit={completed.returncode} — "
@@ -275,12 +323,16 @@ def _pr_invocations(text: str, cwd: str) -> list[PrInvocation]:
     directory = cwd
     for index, token in enumerate(tokens):
         if token == "cd" and index + 1 < len(tokens):
-            directory = os.path.join(directory, os.path.expanduser(tokens[index + 1].rstrip(";&|")))
+            directory = os.path.join(
+                directory, os.path.expanduser(tokens[index + 1].rstrip(";&|"))
+            )
         if token.rsplit("/", 1)[-1] != "gh" or tokens[index + 1 : index + 2] != ["pr"]:
             continue
         action = tokens[index + 2] if index + 2 < len(tokens) else ""
         if action in ("create", "merge"):
-            found.append(PrInvocation(action, _until_operator(tokens[index + 3 :]), directory))
+            found.append(
+                PrInvocation(action, _until_operator(tokens[index + 3 :]), directory)
+            )
     return found
 
 
@@ -340,7 +392,8 @@ def _pr_view(
         **pr,
         "files": [file["path"] for file in pr.get("files") or []],
         "comments": [
-            (comment["author"]["login"], comment["body"]) for comment in pr.get("comments") or []
+            (comment["author"]["login"], comment["body"])
+            for comment in pr.get("comments") or []
         ],
     }
 
@@ -370,25 +423,106 @@ def _verified_by_comment(pr: dict) -> bool:
 
 
 def _evidence(directory: str, branch: str | None, head_time: str | None) -> Evidence:
-    common_dir = _git(directory, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    common_dir = _git(
+        directory, "rev-parse", "--path-format=absolute", "--git-common-dir"
+    )
     if common_dir is None or branch is None:
         return Evidence(skipped=True)
     plans_root = Path(common_dir).parent / ".claude" / "plans"
     worktree = _worktree_of(directory, branch)
     if not plans_root.is_dir() or worktree is None:
         return Evidence(skipped=True)
+    red = _red_problems(plans_root, worktree)
     if head_time is None:
-        return Evidence(problems=["HEAD 커밋 시각을 몰라 검증 로그가 그 뒤인지 확인하지 못했다"])
+        return Evidence(
+            problems=["HEAD 커밋 시각을 몰라 검증 로그가 그 뒤인지 확인하지 못했다"],
+            red_problems=red,
+        )
     latest = _latest_runs(plans_root, worktree, int(head_time))
     if not latest:
-        return Evidence(problems=[f"HEAD 커밋 이후 {worktree} 를 가리키는 runlog 로그가 없다"])
+        return Evidence(
+            problems=[f"HEAD 커밋 이후 {worktree} 를 가리키는 runlog 로그가 없다"],
+            red_problems=red,
+        )
     failed = [f"{log.name}(exit={code})" for log, code in latest.values() if code != 0]
     if failed:
-        return Evidence(problems=[f"최신 실행이 실패한 검사: {', '.join(sorted(failed))}"])
-    return Evidence()
+        return Evidence(
+            problems=[f"최신 실행이 실패한 검사: {', '.join(sorted(failed))}"],
+            red_problems=red,
+        )
+    return Evidence(red_problems=red)
 
 
-def _latest_runs(plans_root: Path, worktree: str, since: int) -> dict[str, tuple[Path, int]]:
+def _red_problems(plans_root: Path, worktree: str) -> list[str]:
+    """이 PR worktree·lane worktree 에서 돈 runlog Green 묶음마다 짝 Red 로그 문제를 `<plan>/<red 로그>: <사유>` 로 모은다."""
+    # lane worktree 는 `<PR worktree>-<lane id>` 다 (work-base step5-code.md)
+    owner = re.compile(
+        r"\+ cwd=" + re.escape(worktree) + r"(?:-[A-Za-z]{1,2}\d?)?(?![\w./-])"
+    )
+    problems = []
+    for green in sorted(plans_root.glob("*/logs/*-green.txt")):
+        batch = GREEN_LOG.fullmatch(green.name)
+        green_run = _runlog(green) if batch else None
+        if batch is None or green_run is None or not owner.match(green_run.cwd_line):
+            continue
+        red = green.with_name(f"{batch.group('batch')}-red.txt")
+        problem = _red_problem(red, green)
+        if problem is not None:
+            problems.append(f"{green.parent.parent.name}/{red.name}: {problem}")
+    return problems
+
+
+def _red_problem(red: Path, green: Path) -> str | None:
+    if not red.is_file():
+        return "Red 로그 없음"
+    run = _runlog(red)
+    if run is None:
+        return "runlog 형식 아님 (첫 줄 `+ 명령`·둘째 줄 `+ cwd=`·끝 줄 `exit=`)"
+    if run.exit_code == 0:
+        return "exit=0 — 실패하지 않았다 (가드 테스트면 PR 본문에 가드로 적는다)"
+    if run.skip_lines > 0:
+        return f"SKIP {run.skip_lines}줄"
+    if red.stat().st_mtime > green.stat().st_mtime:
+        return "Green 보다 늦게 기록됐다"
+    return None
+
+
+def _runlog(log: Path) -> RunlogRun | None:
+    lines = log.read_text(errors="replace").splitlines()
+    if (
+        len(lines) < 3
+        or not lines[0].startswith("+ ")
+        or not lines[1].startswith("+ cwd=")
+    ):
+        return None
+    tail = RUNLOG_TAIL.fullmatch(lines[-1].strip())
+    if tail is None:
+        return None
+    return RunlogRun(
+        cwd_line=lines[1],
+        exit_code=int(tail.group("exit")),
+        skip_lines=int(tail.group("skips") or 0),
+    )
+
+
+def _red_notice(problems: list[str]) -> str | None:
+    if not problems:
+        return None
+    shown = "; ".join(problems[:RED_NOTICE_LIMIT])
+    more = (
+        f" 외 {len(problems) - RED_NOTICE_LIMIT}건"
+        if len(problems) > RED_NOTICE_LIMIT
+        else ""
+    )
+    return (
+        f"Red 증거(알림, 판정에 쓰지 않음): {shown}{more} "
+        "→ 빠진 Red 는 runlog 로 다시 남기거나, 면제(가드 테스트·동작 불변)면 PR 본문 검증에 적는다"
+    )
+
+
+def _latest_runs(
+    plans_root: Path, worktree: str, since: int
+) -> dict[str, tuple[Path, int]]:
     """명령(첫 줄)마다 since 이후 가장 최근 runlog 실행의 (로그, exit)."""
     mentions = re.compile(re.escape(worktree) + r"(?![\w.-])")
     latest: dict[str, tuple[Path, int, float]] = {}
@@ -443,31 +577,32 @@ def _run(argv: list[str], directory: str) -> str | None:
     return output if completed.returncode == 0 and output else None
 
 
-def _decide(decision: str, reason: str) -> None:
+def _decide(decision: str, reason: str, context: str | None = None) -> None:
+    """판정을 낸다. context 는 판정과 별개로 모델 문맥에 붙이는 알림이다."""
     if decision == "ask" and _in_worker_pane():
         decision = "deny"
         reason += f" → {WORKER_DENY_HINT}"
+    output = {
+        "hookEventName": "PreToolUse",
+        "permissionDecision": decision,
+        "permissionDecisionReason": reason,
+    }
+    if context:
+        output["additionalContext"] = context
+    print(json.dumps({"hookSpecificOutput": output}, ensure_ascii=False))
+
+
+def _warn(reason: str | None, context: str | None = None) -> None:
+    """판정은 분류기에 맡기고 경고·알림만 모델 문맥에 붙인다."""
+    lines = [f"pr-ship-guard 경고: {reason}"] if reason else []
+    if context:
+        lines.append(context)
     print(
         json.dumps(
             {
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
-                    "permissionDecision": decision,
-                    "permissionDecisionReason": reason,
-                }
-            },
-            ensure_ascii=False,
-        )
-    )
-
-
-def _warn(reason: str) -> None:
-    print(
-        json.dumps(
-            {
-                "hookSpecificOutput": {
-                    "hookEventName": "PreToolUse",
-                    "additionalContext": f"pr-ship-guard 경고: {reason}",
+                    "additionalContext": "\n".join(lines),
                 }
             },
             ensure_ascii=False,

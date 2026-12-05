@@ -82,6 +82,8 @@ cask "codex"
 # 앱
 cask "thebrowsercompany-dia"
 cask "brave-browser"
+cask "google-chrome"
+cask "claude"           # Claude 데스크톱 앱
 cask "slack"
 cask "notion"
 cask "linearmouse"

@@ -13,8 +13,28 @@
 # 알려진 공백: 권한 거부·Esc 중단 뒤에는 실행되는 hook 이 없어 다음 이벤트까지 이전 상태가 남는다
 # 모든 도구 호출마다 두 번씩 돌므로, 현재 값은 tmux 한 번으로 읽고 바뀐 값만 tmux 한 번에 묶어 쓴다
 
-if [ -z "$TMUX_PANE" ] || ! command -v jq &>/dev/null; then
+# 조상 프로세스 중 tmux pane_pid 와 같은 것을 찾아 그 pane id 를 출력한다
+# daemon 이 다시 띄운 background 세션은 pane 의 claude 자손으로 돌지만 TMUX_PANE 을 물려받지 못한다
+find_pane_by_ancestor() {
+	local pane_by_pid pid pane
+	pane_by_pid=$(tmux list-panes -a -F '#{pane_pid} #{pane_id}' 2>/dev/null) || return 1
+	pid=$PPID
+	while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+		pane=$(awk -v pid="$pid" '$1 == pid { print $2; exit }' <<<"$pane_by_pid")
+		if [ -n "$pane" ]; then
+			echo "$pane"
+			return 0
+		fi
+		pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+	done
+	return 1
+}
+
+if ! command -v jq &>/dev/null; then
 	exit 0
+fi
+if [ -z "$TMUX_PANE" ]; then
+	TMUX_PANE=$(find_pane_by_ancestor) || exit 0
 fi
 
 # TOOL_COMMAND 를 마지막에 둔다: @tsv 가 명령 안의 tab·줄바꿈을 escape 하므로 필드가 밀리지 않는다

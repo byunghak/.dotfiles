@@ -1,7 +1,8 @@
 # Ghostty 터미널 설정
 
 # ─── Font ─────────────────────────────────────────────────
-font-family = CaskaydiaMono Nerd Font
+font-family = JetBrainsMono Nerd Font Mono
+font-family = D2KodingLigature Nerd Font Mono
 font-style = Regular
 font-style-bold = Bold
 font-size = 16

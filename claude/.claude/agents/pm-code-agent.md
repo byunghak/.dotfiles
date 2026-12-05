@@ -67,6 +67,8 @@ tasks:
     summary: |
       이 sub-task가 다루는 범위 (3-5줄)
     files: [예상 수정 파일 목록]
+    parallel: false
+    parallel_reason: "<parallel: true 일 때만 — 병렬 조건을 채운 근거 한 줄>"
   - id: <next>
     ...
 
@@ -119,8 +121,10 @@ tasks:
 
 ### Rule 5: DAG 구성 원칙
 
-- 의존성은 "build/test 가 안 된다" 기준으로만 둔다 — 단순 논리적 순서로 depends_on 을 걸지 않는다
-- `depends_on` 이 비고 `files` 가 다른 task 와 겹치지 않으면 독립이다. 독립 task 는 다른 worker 가 동시에 진행하므로, files 를 빠짐없이 적는다
+- `depends_on` 은 "build/test 가 안 된다" 기준으로만 둔다 — 단순 논리적 순서로 걸지 않는다
+- 동시에 진행할지는 `depends_on` 과 따로 `parallel` 에 적는다. `~/.claude/references/decision-table.md` `## 맡길 곳` 의 의존 판정 넷 중 하나라도 맞으면 `parallel: false` 다 (같은 worker 가 차례로 맡는다)
+- `parallel: true` 는 같은 절의 병렬 조건을 모두 채울 때만 준다. 이유를 `parallel_reason` 한 줄로 적는다
+- `parallel: true` task 는 다른 worker 가 동시에 진행하므로 files 를 빠짐없이 적는다
 - 각 sub-task 는 **단독 PR**로 생각할 것. pr_scope 가 한 문장으로 나오지 않으면 경계가 틀린 것
 
 ### Rule 6: 좋은 sub-task 체크리스트

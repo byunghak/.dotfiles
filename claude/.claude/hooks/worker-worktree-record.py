@@ -3,6 +3,7 @@
 
 `orchestrator-exit-guard.py` 가 kill-pane 전에 이 목록 중 아직 남은 worktree 를 찾아 닫기를 거부한다.
 경로는 `|` 로 잇고, 명령이 실패해 디렉터리가 없으면 적지 않는다.
+새 worktree 에 원 저장소의 `.claude/settings.local.json` (git 무시 파일 — plugin·permissions·hooks) 이 없으면 복사한다.
 """
 
 from __future__ import annotations
@@ -11,11 +12,13 @@ import json
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 
 WORKTREES_OPTION = "@claude_worktrees"
 PATH_SEPARATOR = "|"
+LOCAL_SETTINGS = os.path.join(".claude", "settings.local.json")
 # 값을 하나 더 받는 `git worktree add` 옵션 (경로 위치 인자를 찾을 때 건너뛴다)
 OPTIONS_WITH_VALUE = {"-b", "-B", "--orphan", "--reason"}
 GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree"}
@@ -41,6 +44,8 @@ def main() -> None:
     added = [path for path in added_worktree_paths(command, cwd) if os.path.isdir(path)]
     if not added:
         return
+    for path in added:
+        copy_local_settings(path)
     recorded = read_paths(pane)
     merged = recorded + [path for path in added if path not in recorded]
     subprocess.run(
@@ -111,6 +116,24 @@ def worktree_add_path(tokens: list[str], cwd: str) -> str | None:
     if index >= len(tokens):
         return None
     return os.path.realpath(os.path.join(base_dir, os.path.expanduser(tokens[index])))
+
+
+def copy_local_settings(worktree: str) -> None:
+    """worktree 에 settings.local.json 이 없고 원 저장소(main worktree)에 있으면 복사한다."""
+    target = os.path.join(worktree, LOCAL_SETTINGS)
+    if os.path.exists(target):
+        return
+    common_dir = subprocess.run(
+        ["git", "-C", worktree, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    source = os.path.join(os.path.dirname(common_dir), LOCAL_SETTINGS)
+    if not os.path.isfile(source):
+        return
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    shutil.copyfile(source, target)
 
 
 def expand_variables(token: str, variables: dict[str, str]) -> str:

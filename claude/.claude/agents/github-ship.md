@@ -1,7 +1,7 @@
 ---
 name: github-ship
 description: Git ship 파이프라인 실행. branch → commit → push/PR → review → merge. PM 에이전트 또는 /github-ship skill에서 호출. 프로젝트 컨벤션을 자동 감지.
-tools: ["Read", "Edit", "Glob", "Grep", "Agent", "Bash"]
+tools: ["Read", "Edit", "Write", "Glob", "Grep", "Agent", "Bash"]
 model: sonnet
 effort: medium
 ---

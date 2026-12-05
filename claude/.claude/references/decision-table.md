@@ -19,6 +19,28 @@
 - 칸을 나눈 근거: 사용자가 권장안을 거의 그대로 고르는 종류(구현 방식, 계약·기능을 바꾸지 않는 Plan 승인, 같은 저장소 결과 보고 코멘트)는 낮은 칸에, 권장안과 다르게 고르는 일이 잦은 종류(새 worker 착수, 기능 범위)는 사용자 칸에 둔다.
 - 표로 가를 수 없으면 한 칸 오른쪽(worker → orchestrator → 사용자)으로 올린다. 사용자가 자체 결정을 뒤집으면 그 종류를 한 칸 오른쪽으로 옮긴다. 고치는 곳은 그 결정에 쓴 표(프로젝트 표가 있으면 프로젝트 표)다.
 
+## 맡길 곳
+
+일을 직접 할지, Agent·같은 worker·새 worker 에 맡길지 가른다. orchestrator·worker 모두 이 표를 쓴다.
+
+| 맡길 곳          | 기준                                                                                                                                                                                                                       |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 직접             | 몇 번의 조회로 끝나는 확인(상태 파일, PR·CI 상태, `claude-pane-ready.sh`)과 설정 파일 수정. orchestrator 가 직접 하는 것은 여기까지다                                                                                          |
+| Agent (subagent) | 새 worker 기준에 하나도 맞지 않는 짧은 일: 읽기만 하는 한 번의 질문(답이 지금 물을 결정의 맥락으로 쓰이고 결론이 15줄 안), 또는 파일을 바꿔도 PR 1개로 끝나는 일. worker 안에서는 서로 독립인 조사 여럿을 한 메시지에 함께 부를 때 |
+| 같은 worker      | 같은 이슈·같은 산출물·같은 PR 의 후속, 또는 그 worker 가 맡은 PR 과 아래 의존 판정에 하나라도 걸리는 PR. 넘길 수 있는 상태 조건은 orchestrator skill "worker 재사용"                                                          |
+| 새 worker        | 사용자 결정이 끼어든다 · 결과로 이어지는 작업이 있다 · 도구 호출이 10회를 넘을 것 같다 · PR 이 둘 이상이다 · 사용자가 진행을 보고 싶어 한다. 단 떠 있는 worker 와 의존 판정에 걸리면 같은 worker. 같은 이슈의 PR 을 나눠 띄우는 것은 병렬 조건을 모두 채울 때만 |
+
+의존 판정 (하나라도 맞으면 의존. 같은 worker 가 차례로 맡는다):
+
+1. 수정 파일이 겹친다 — CHANGELOG·생성물·lock·schema 사본 포함
+2. 같은 API·스키마·wire 계약이나 같은 설계 결정을 한쪽이 정하고 다른 쪽이 따른다
+3. PR base 가 다른 PR 의 브랜치다, 또는 머지·배포 순서가 있다
+4. 한쪽 리뷰 결과가 다른 쪽 코드를 바꿀 수 있다 (같은 함수·같은 화면)
+
+병렬 조건 (모두 맞아야 다른 worker 가 동시에 맡는다): 의존 판정에 하나도 걸리지 않는다 · 플랫폼이나 최상위 디렉터리가 다르다 · PR 마다 worker 하나 분량이다(도구 호출 30회 이상 또는 검증이 오래 걸림).
+
+- 이유: 결정·context 를 나눠 가진 worker 는 앞 PR 머지 대기·rebase·충돌과 결정 중계 메시지로 서로 기다린다. 작은 PR 은 worker 시작 비용(context 약 5만 token)이 병렬로 얻는 시간보다 크다
+
 ## 공통 규칙
 
 - Project CLAUDE.md defines group names and project workflow. If the project has `.claude/references/orchestrator.md`, read it when you start: it holds that project's report formats and merge/close flow, kept out of CLAUDE.md so it loads only for orchestrator·worker sessions.

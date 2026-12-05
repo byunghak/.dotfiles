@@ -19,10 +19,10 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
 - worker·design 세션은 `~/.dotfiles/tmux/spawn-claude-worker.sh <group>-worker-<issue>-<topic> "<task prompt>"` 로 띄운다. 스크립트가 orchestrator 의 window 안에 새 pane 을 만들고(새 window 로 띄우지 않는다), 시작 prompt 첫 문장에 `session-worker` skill 을 부르게 넣고, window 를 다시 배치한다(orchestrator 는 왼쪽, worker 는 오른쪽에 쌓고 focus 없는 worker 는 제목 줄로 접는다). 이름은 전체 이름을 준다 — 그룹 이름만 주면 같은 이름 세션이 여럿 생겨 SendMessage 가 엉뚱한 worker 로 간다. 이슈가 아직 없으면 `<group>-worker-<topic>`. This applies to every workflow; `/work` is one possible task, not a dependency.
   - worker 가 일할 repo 가 orchestrator pane 의 현재 경로와 다르면 `--dir <repo 경로>` 를 붙인다. 없으면 worker 가 pane 경로의 repo 에서 떠 그 repo 의 `/work`·리뷰어를 쓴다.
 - 다른 orchestrator 에 사용자 결정을 옮길 때는 `사용자 결정(<확정|미확정>, <출처 세션>): "<사용자 답 원문>"` 으로 쓰고, 내 해석은 `해석:` 줄로 따로 둔다. 요약·해석이 결정에 섞여 전달되면 받는 쪽이 확정으로 읽고 작업한다.
-- worker 재사용: 같은 이슈 · 같은 산출물 파일(설계 문서 등) · 같은 PR 의 후속이고 그 worker 가 idle(`@claude_state`) + context < 110k token + compaction ≤ 1 이면 새 worker 대신 기존 worker 에 SendMessage 로 넘긴다. 판단은 `~/.dotfiles/tmux/claude-pane-context.sh <pane>` 한 번 조회로 한다 (`<N>k tokens · compaction <M> · session <id>`).
+- worker 재사용: 같은 이슈 · 같은 산출물 파일(설계 문서 등) · 같은 PR 의 후속 · 그 worker 가 맡은 PR 과 의존 판정(decision-table `## 맡길 곳`)에 걸리는 PR 이고 그 worker 가 idle(`@claude_state`) + context < 110k token + compaction ≤ 1 이면 새 worker 대신 기존 worker 에 SendMessage 로 넘긴다. 판단은 `~/.dotfiles/tmux/claude-pane-context.sh <pane>` 한 번 조회로 한다 (`<N>k tokens · compaction <M> · session <id>`).
   - 다른 이슈의 일은 idle 이어도 새 worker 를 띄운다. 기존 worker 에 다른 이슈를 얹으면 범위가 섞인다.
   - 설계 후속을 새 worker 로 띄울 때는 시작 prompt 에 `설계 문서: <경로>, 결정 기록: <decision-log 경로>, 앞 worker: <이름>` 을 넣는다.
-- worker 가 `병렬 착수: <PR 분리 이름>… · plan <경로>` 를 보내면 묻지 않고 PR 마다 새 worker 를 띄운다. PR 분리는 승인 ① 에서 이미 받았다. 시작 prompt 의 task 는 `/work <plan 경로> — <PR 분리 이름> 만 맡는다. 승인 ①·사전 승인은 DESIGN.md 에 있다`. 이름은 `<group>-worker-<issue>-<PR 분리 이름>`
+- worker 가 `병렬 착수: <PR 분리 이름>… · plan <경로>` 를 보내면 묻지 않고 PR 마다 새 worker 를 띄운다. PR 분리는 승인 ① 에서 이미 받았다. 목록에 `병렬` 표시가 없는 PR 이 섞여 있으면 그 PR 은 띄우지 않고 보낸 worker 에 `orchestrator 결정: 차례로 — decision-table 병렬 조건` 으로 돌려준다. 시작 prompt 의 task 는 `/work <plan 경로> — <PR 분리 이름> 만 맡는다. 승인 ①·사전 승인은 DESIGN.md 에 있다`. 이름은 `<group>-worker-<issue>-<PR 분리 이름>`
 - worker 가 지키는 규칙(결정 필요 형식, 진척 적기, 사용자에게 직접 묻지 않기, 닫음 보고 줄)은 `~/.claude/skills/session-worker/SKILL.md` 에 있다. worker 에 규칙 변경을 알릴 때 그 파일을 기준으로 한다.
 - 자기 칸 결정:
   - orchestrator 는 자기 칸 결정을 worker 에 `orchestrator 결정: <선택> — <이유 한 줄>` 로 중계하고, 상태 파일 "자체 결정" 칸에 적는다. 사용자에게는 다음 보고 끝에 한 줄씩 묶어 알린다. 확인을 묻지 않는다.
@@ -49,10 +49,7 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
   - 본문이 큰 skill(`update-config`·`artifact-design`·`artifact-capabilities`)은 orchestrator 가 직접 부르지 않고 Agent 에 맡긴다. 한 번 부른 skill 본문은 compaction 마다 다시 붙어 이후 모든 턴에 읽힌다 (update-config 21K 자·artifact-design 20K 자)
   - 어디에 맡길지는 orchestrator context 에 들어오는 양으로 고른다. worker 는 결과가 worker context 에 남고 orchestrator 에는 `결정 필요`·완료 메시지만 온다. Agent 는 보고 전체가 orchestrator context 에 들어온다
 
-    | 맡길 곳          | 기준 (하나라도 맞으면)                                                                                                                               |
-    | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-    | 새 worker        | 사용자 결정이 끼어든다 · 결과로 이어지는 작업이 있다 · 도구 호출이 10회를 넘을 것 같다 · PR 이 둘 이상이다 · 사용자가 진행을 보고 싶어 한다          |
-    | Agent (subagent) | 위에 하나도 맞지 않는 짧은 일: 읽기만 하는 한 번의 질문(답이 지금 물을 결정의 맥락으로 쓰이고 결론이 15줄 안), 또는 파일을 바꿔도 PR 1개로 끝나는 일 |
+    표는 `~/.claude/references/decision-table.md` `## 맡길 곳` 에 있다 (직접 / Agent / 같은 worker / 새 worker, 의존 판정·병렬 조건).
 
   - 파일을 바꾸는 일을 Agent 에 맡길 때는 `isolation: "worktree"` 를 주고, 보고를 받으면 `git diff` 로 실제 변경을 확인한 뒤 PR·머지는 orchestrator 가 한다. worker 는 시작만으로 context 5만 token 을 쓰고 완료 보고가 orchestrator 를 한 번 더 깨운다
   - Agent prompt 에는 "결론과 근거(파일:줄·명령 결과 한 줄)만 15줄 이내, 원본 출력 붙이지 말 것" 을 적는다. 보고가 길어지면 그 조사는 worker 감이었다

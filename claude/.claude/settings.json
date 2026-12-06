@@ -141,7 +141,6 @@
     "plugin-authoring": "off",
     "keybindings-help": "off",
     "fewer-permission-prompts": "off",
-    "claude-in-chrome": "off",
     "code-review": "user-invocable-only",
     "simplify": "user-invocable-only",
     "security-review": "user-invocable-only",

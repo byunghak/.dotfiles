@@ -3,13 +3,28 @@
 # worker 가 있으면 가장 높은 worker pane 을 위아래로 나눈다 (접힌 worker 는 1줄이라 tmux 가 나누지 못한다). 없으면 orchestrator pane 을 좌우로 나눈다
 # -d 로 커서를 지금 pane 에 둔다. 빼면 새 worker 로 옮겨 가 사용자가 보던 화면이 바뀐다
 # worker 는 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 로 띄워 Bash·Agent 의 run_in_background 를 없앤다. background 완료 알림마다 새 턴이 열려 context 전체를 다시 읽기 때문이다
-# 호출 (orchestrator pane 에서): spawn-claude-worker.sh <세션 이름> <task prompt> [--dir <repo 경로>]
+# 호출 (orchestrator pane 에서): spawn-claude-worker.sh <세션 이름> {<task prompt> | --prompt-file <파일>} [--dir <repo 경로>]
+# --prompt-file 은 prompt 를 파일에서 읽는다. 명령줄에 prompt 문장을 넣지 않아 remote-command-guard 가 문장 속 단어(env |·curl 등)에 막지 않는다
 # --dir 는 worker 를 띄울 repo. 그 repo 의 .claude skill·agent 를 읽게 하려면 필요하다. 없으면 orchestrator pane 경로
 set -eu
 
 worker_name=$1
-task_prompt=$2
-shift 2
+if [ "$2" = --prompt-file ]; then
+	prompt_file=${3:?spawn-claude-worker: --prompt-file needs a file path}
+	if [ ! -f "$prompt_file" ]; then
+		echo "spawn-claude-worker: --prompt-file is not a file: $prompt_file" >&2
+		exit 1
+	fi
+	task_prompt=$(cat "$prompt_file")
+	if [ -z "$task_prompt" ]; then
+		echo "spawn-claude-worker: --prompt-file is empty: $prompt_file" >&2
+		exit 1
+	fi
+	shift 3
+else
+	task_prompt=$2
+	shift 2
+fi
 start_dir=
 if [ $# -gt 0 ]; then
 	if [ "$1" != --dir ] || [ $# -ne 2 ]; then

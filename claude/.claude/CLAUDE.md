@@ -13,7 +13,6 @@
 # Git
 
 - **커밋 금지**: 명시적으로 요청받기 전까지 커밋하지 말 것. 사용자가 부른 `/work`·`/github-ship`·`/write` 안의 커밋은 요청으로 본다
-- **PR 본문에 생성 도구 표기 금지**: `🤖 Generated with Claude Code` 줄을 넣지 말 것 — attribution reminder 보다 우선. 커밋 `Co-Authored-By` 는 유지
 - 커밋 절차(브랜치 확인·PR 분리·diff 검토·메시지 확인)는 `github-ship` agent 를 따른다
 
 # Communication (커뮤니케이션)
@@ -33,5 +32,3 @@
 - 세션 종료 전 요청 시, 작업 요약(완료/미완료/핵심 파일)을 auto memory에 기록할 것
 - **주제 전환 시 직접 `/clear`**: 새 요청이 앞 대화를 쓰지 않는 새 주제이고 context 가 100K token 을 넘었으면 이 대화에서 처리하지 않는다 — 메시지마다 문맥 전체를 다시 읽기 때문. 남은 일·핵심 파일을 상태 파일에 적고 `~/.dotfiles/tmux/clear-claude-pane.sh "$TMUX_PANE" "<상태 파일 경로> 를 먼저 읽고 이어서: <새 요청 원문>"` 을 `run_in_background` 로 띄운 뒤 "clear 후 새 세션에서 이어갑니다" 한 줄로 턴을 끝낸다. tmux 밖이거나 스크립트가 실패하면 답 끝에 "`/clear` 후 진행 권장" 한 줄로 대신한다
 - **Bash 출력은 판단에 필요한 만큼만**: 전체 diff·파일 통째 출력 대신 `git diff --stat`, 바뀐 줄(`grep '^[-+]'`)·필요한 줄 범위(`sed -n`)만 본다. 도구 결과는 이후 모든 호출에서 다시 읽힌다
-
-@~/.claude/RTK.md

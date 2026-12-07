@@ -1,3 +1,14 @@
+---
+paths:
+  - "**/*.{py,pyi}"
+  - "**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+  - "**/*.go"
+  - "**/*.rs"
+  - "**/*.{kt,kts}"
+  - "**/*.{swift,mm}"
+  - "**/*.{sh,bash}"
+---
+
 # Code Principles (언어 공통)
 
 - **fail-fast**: validation 실패 시 skip/warn 금지, 즉시 `raise`/`throw`. 불필요한 try-catch 래핑 금지

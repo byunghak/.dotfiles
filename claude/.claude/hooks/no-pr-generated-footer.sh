@@ -5,7 +5,7 @@
 # Hook trigger: PreToolUse, matcher: Bash
 # Exit codes: 0 = 허용, 2 = 차단
 #
-# 근거: 사용자 지시 — PR 본문에 생성 도구 표기 금지 (CLAUDE.md Git Workflow).
+# 근거: 사용자 지시 — PR 본문에 생성 도구 표기 금지. settings.json attribution.pr 이 막지 못한 경우의 안전망.
 #   attribution reminder 가 매 세션 그 줄을 넣으라고 하고, 문서 규칙만으로는 3번 재발했다.
 #   커밋의 Co-Authored-By 는 대상이 아니다 (git commit 은 검사하지 않는다).
 #

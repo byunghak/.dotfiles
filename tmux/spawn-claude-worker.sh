@@ -41,7 +41,7 @@ if [ -z "$start_dir" ]; then
 fi
 
 # 새 pane 의 셸 명령에 작은따옴표로 넣을 수 있게 prompt 안의 작은따옴표를 닫고-이스케이프-다시 여는 꼴로 바꾼다
-first_prompt="Skill 도구로 session-worker skill 을 불러 따른다. 이 세션은 $worker_name. $task_prompt"
+first_prompt="Skill 도구로 session-worker skill 을 불러 따른다. 과제가 조사·측정·원인 확인이면 research skill 도 불러 따른다. 이 세션은 $worker_name. $task_prompt"
 quoted_prompt=$(printf '%s' "$first_prompt" | sed "s/'/'\\\\''/g")
 
 tallest_worker_pane=$(tmux list-panes -t "$window_id" -F '#{pane_height} #{pane_id}' |

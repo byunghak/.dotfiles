@@ -39,6 +39,7 @@ fi
 export _GUARD_CMD="$COMMAND"
 export _HOOK_LIB="${0%/*}/lib"
 python3 <<'GUARD_SCRIPT'
+import json
 import os
 import sys
 import re
@@ -55,6 +56,9 @@ if not command:
     sys.exit(0)
 
 
+QUOTED_HEREDOC = re.compile(r"<<-?\s*(['\"]|\\)(\w+)['\"]?([^\n]*)\n(.*?)(?:\n[ \t]*\2[ \t]*(?=\n|$)|$)", re.S)
+
+
 def strip_quoted_heredocs(text):
     """따옴표 heredoc(<<'EOF', <<"EOF", <<\\EOF) 본문을 지운다.
 
@@ -64,8 +68,6 @@ def strip_quoted_heredocs(text):
     python·node 같은 인터프리터 본문은 지운다 — urllib 처럼 셸 없이 나가는 경로는 이 hook 이 원래 못 막고,
     본문을 검사하면 set( 같은 오탐이 돌아온다 (11-03 사용자 결정).
     """
-    heredoc = re.compile(r"<<-?\s*(['\"]|\\)(\w+)['\"]?([^\n]*)\n(.*?)(?:\n[ \t]*\2[ \t]*(?=\n|$)|$)", re.S)
-
     def replace(found):
         line_start = text.rfind("\n", 0, found.start()) + 1
         launcher = text[line_start:found.start()] + found.group(3)
@@ -74,12 +76,52 @@ def strip_quoted_heredocs(text):
             return found.group(0)
         return found.group(0)[: found.start(4) - found.start()] + "\n" + found.group(2)
 
-    return heredoc.sub(replace, text)
+    return QUOTED_HEREDOC.sub(replace, text)
+
+
+def split_scratchpad_script_bodies(text):
+    """scratchpad 파일에 쓰는 따옴표 heredoc(cat > <scratchpad>/x.sh <<'EOF') 본문을 떼어 (본문을 지운 명령, 본문 목록) 으로 돌려준다.
+
+    본문은 파일에 쓰는 데이터라 이 명령에서 실행되지 않는다. 외부 통신 검사만 이 본문의 curl 을 경고로 낮추고,
+    다른 검사는 본문까지 그대로 본다. heredoc 출력을 파이프로 넘기면(tee … | bash) 본문이 실행되므로 떼지 않는다.
+    """
+    bodies = []
+
+    def replace(found):
+        line_start = text.rfind("\n", 0, found.start()) + 1
+        before = re.split(r"[;&|]", text[line_start:found.start()])[-1]
+        after = re.split(r"[;&]", found.group(3))[0]
+        if "|" in after:
+            return found.group(0)
+        writer = re.fullmatch(r"\s*(?:cat\s*>>?|tee(?:\s+-a)?)\s*(\S+)\s*", before + " " + after)
+        if not writer or not is_scratchpad_file(writer.group(1), text[:found.start()]):
+            return found.group(0)
+        bodies.append(found.group(4))
+        return found.group(0)[: found.start(4) - found.start()] + "\n" + found.group(2)
+
+    return QUOTED_HEREDOC.sub(replace, text), bodies
+
+
+def is_scratchpad_file(target, preceding):
+    """쓰기 대상이 세션 scratchpad 안의 파일이면 True. 앞에서 대입한 $VAR·${VAR} 하나는 값으로 바꿔 본다"""
+    target = target.strip("'\"")
+    variable = re.match(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?", target)
+    if variable:
+        values = re.findall(
+            r"(?:^|[\s;&(])" + variable.group(1) + r"=(['\"]?)([^\s;&|'\"]+)\1", preceding
+        )
+        if not values:
+            return False
+        target = values[-1][1] + target[variable.end():]
+    if ".." in target.split("/"):
+        return False
+    return bool(re.fullmatch(r"(?:/private)?/tmp/claude-\d+/[^/\s]+/[^/\s]+/scratchpad/(?:[^/\s]+/)*[^/\s]+", target))
 
 
 command = strip_quoted_heredocs(command)
 # /usr/bin/curl·| /bin/bash 처럼 경로를 붙이면 명령 이름 패턴이 맞지 않던 우회를 막는다 (11-14 재현)
 command = strip_bin_dirs(command)
+command_outside_scratchpad_scripts, scratchpad_script_bodies = split_scratchpad_script_bodies(command)
 
 # 명령어 정규화 (여러 공백 → 단일 공백)
 cmd = re.sub(r'\s+', ' ', command.strip())
@@ -203,6 +245,7 @@ def shell_c_runs_substitution(text):
 
 
 blocked_reason = None
+scratchpad_script_curls = []
 
 # === 1. 파괴적 삭제 ===
 destructive_patterns = [
@@ -308,12 +351,23 @@ if not blocked_reason:
     if launches_nested_command:
         if any(record_match(pat, cmd) for pat in network_patterns):
             blocked_reason = "외부 네트워크 통신 시도 감지"
-    for seg in ([] if launches_nested_command else segments):
+    for seg in ([] if launches_nested_command else command_segments(command_outside_scratchpad_scripts)):
         if is_local_curl(seg):
             continue
         if any(record_match(pat, seg, re.match) for pat in network_patterns):
             blocked_reason = "외부 네트워크 통신 시도 감지"
             break
+    # scratchpad 스크립트 본문의 curl 은 경고만 낸다. 다른 네트워크 명령은 막는다
+    script_segments = [seg for body in scratchpad_script_bodies for seg in command_segments(body)]
+    for seg in ([] if launches_nested_command or blocked_reason else script_segments):
+        if is_local_curl(seg) or not any(re.match(pat, seg, re.IGNORECASE) for pat in network_patterns):
+            continue
+        if re.match(r'curl(\s|$)', seg, re.IGNORECASE):
+            scratchpad_script_curls.append(seg)
+            continue
+        record_match(r'|'.join(network_patterns), seg, re.match)
+        blocked_reason = "외부 네트워크 통신 시도 감지"
+        break
 
 # === 5. 권한 변경 ===
 if not blocked_reason:
@@ -340,7 +394,8 @@ if not blocked_reason:
         r'\bkillall\s',
         r'\bpkill\s',
         r'\bxkill\b',
-        r'\bshutdown\b',
+        # xcrun simctl shutdown 은 iOS 시뮬레이터를 끈다 (시스템 종료 아님)
+        r'(?<!\bxcrun simctl )\bshutdown\b',
         r'\breboot\b',
         r'\bhalt\b',
         r'\binit\s+[06]\b',
@@ -387,6 +442,11 @@ if blocked_reason:
     print(f"Pattern: {matched_pattern}", file=sys.stderr)
     print(f"Command: {safe_cmd}", file=sys.stderr)
     sys.exit(2)
+
+if scratchpad_script_curls:
+    listed = "\n".join(f"- {seg[:200]}" for seg in scratchpad_script_curls)
+    context = f"remote-command-guard 경고: scratchpad 스크립트 안의 curl 은 막지 않고 통과시켰다. 외부로 보내는 값이 없는지 확인할 것\n{listed}"
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": context}}, ensure_ascii=False))
 
 sys.exit(0)
 GUARD_SCRIPT

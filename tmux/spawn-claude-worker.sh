@@ -69,6 +69,7 @@ else
 	split_direction=-h
 fi
 
+# worker 는 구현·조사를 맡아 high effort 로 띄운다. orchestrator 는 settings 기본값(medium)을 쓴다
 tmux split-window -d "$split_direction" -t "$split_target" -c "$start_dir" -P -F '#{pane_id}' \
-	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude -n $worker_name '$quoted_prompt'"
+	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude --effort high -n $worker_name '$quoted_prompt'"
 "$(dirname "$0")/layout-claude-window.sh" "$window_id"

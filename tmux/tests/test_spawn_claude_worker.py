@@ -22,6 +22,7 @@ esac
 """
 FAKE_CLAUDE = """#!/usr/bin/env bash
 printf '%s' "${@: -1}" > "$WORK/claude-prompt"
+printf '%s\\n' "${@:1:$#-1}" > "$WORK/claude-options"
 """
 
 
@@ -104,6 +105,18 @@ def check_positional_prompt():
     assert received_prompt(work, env) == FIRST_SENTENCE + TRICKY_PROMPT
 
 
+def check_worker_effort_high():
+    """worker 는 orchestrator(settings 기본 medium)와 달리 high effort 로 뜬다"""
+    work = make_work_dir()
+    result, env = run_spawn(work, ["task"])
+    assert result.returncode == 0, result.stderr
+    received_prompt(work, env)
+    with open(os.path.join(work, "claude-options")) as fh:
+        options = fh.read().split("\n")
+    assert "--effort" in options, options
+    assert options[options.index("--effort") + 1] == "high", options
+
+
 def check_missing_prompt_file():
     work = make_work_dir()
     result, _ = run_spawn(work, ["--prompt-file", os.path.join(work, "nope.txt")])
@@ -122,6 +135,7 @@ CHECKS = [
     check_prompt_file,
     check_prompt_file_with_dir,
     check_positional_prompt,
+    check_worker_effort_high,
     check_missing_prompt_file,
     check_empty_prompt_file,
 ]

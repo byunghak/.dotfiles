@@ -11,11 +11,3 @@ zinit wait lucid for \
 	zsh-users/zsh-syntax-highlighting \
 	atload"_zsh_autosuggest_start" \
 	zsh-users/zsh-autosuggestions
-
-# pyenv - zinit로 lazy loading
-zinit ice wait"0" lucid
-zinit light davidparsson/zsh-pyenv-lazy
-
-# direnv - turbo mode
-zinit ice wait"0" lucid
-zinit snippet OMZ::plugins/direnv/direnv.plugin.zsh

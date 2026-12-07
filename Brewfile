@@ -7,7 +7,6 @@ brew "git"
 
 # Zsh
 brew "zinit"          # zsh 플러그인 매니저 (plugins.zsh)
-brew "direnv"         # 디렉토리별 env 로더 (plugins.zsh)
 
 # 터미널 도구
 brew "tmux"

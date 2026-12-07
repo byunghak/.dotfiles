@@ -17,18 +17,7 @@ unset _zsh_conf
 [[ -d $HOME/.local/share/nvim/mason/bin ]] && export PATH="$PATH:$HOME/.local/share/nvim/mason/bin"
 # openjdk@17 은 keg-only 라 /usr/libexec/java_home 이 못 찾는다 (gradlew 가 JAVA_HOME 필요)
 [[ -d /opt/homebrew/opt/openjdk@17 ]] && export JAVA_HOME=/opt/homebrew/opt/openjdk@17
-if [[ -s /opt/homebrew/opt/sdkman-cli/libexec/bin/sdkman-init.sh ]]; then
-  export SDKMAN_DIR=/opt/homebrew/opt/sdkman-cli/libexec
-  source "$SDKMAN_DIR/bin/sdkman-init.sh"
-fi
 (( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
-
-# pyenv PATH (초기화는 zinit에서 lazy loading)
-export PYENV_ROOT="$HOME/.pyenv"
-[[ -d $PYENV_ROOT ]] && export PATH="$PYENV_ROOT/bin:$PATH"
-
-# gvm (go version manager)
-[[ -s $HOME/.gvm/scripts/gvm ]] && source "$HOME/.gvm/scripts/gvm"
 
 # go PATH lazy loading
 if (( $+commands[go] )); then
@@ -74,7 +63,6 @@ case "$(uname -s)" in
 Darwin) # mac
   export XDG_CONFIG_HOME=$HOME/.config
   alias brew86="arch -x86_64 /usr/local/bin/brew"
-  alias pyenv86="arch -x86_64 pyenv"
   alias ls="ls -G"
   alias ll="ls -lGFh"
   alias la="ls -laGFh"

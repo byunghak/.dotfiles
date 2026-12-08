@@ -42,7 +42,11 @@
       "Bash(git stash push *)",
       "Bash(git stash pop*)",
       "Bash(git pull --ff-only *)",
-      "Bash(~/.dotfiles/tmux/spawn-claude-worker.sh:*)"
+      "Bash(~/.dotfiles/tmux/spawn-claude-worker.sh:*)",
+      "Bash(git merge --no-edit *)",
+      "Bash(tmux send-keys -t %*)",
+      "Bash(launchctl bootout gui/501/local.personal.status-report)",
+      "Bash(launchctl print gui/501/local.personal.status-report:*)"
     ],
     "deny": [
       "mcp__claude_ai_Google_Docs",
@@ -315,6 +319,15 @@
             "type": "command",
             "command": "~/.claude/hooks/tmux-pane-claude.sh",
             "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ~/.claude/hooks/memory-hygiene.py"
           }
         ]
       }

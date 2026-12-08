@@ -12,12 +12,11 @@ import subprocess
 import sys
 
 # 보고 줄은 메시지 어느 줄에 와도 되고, 이슈 없는 조사 worker 는 번호 대신 `#<주제>` 를 쓴다
-DONE_REPORT = re.compile(
-    r'<cross-session-message[^>]*from-name="([^"]+-worker-[^"]+)"[^>]*>'
-    r"(?:(?!</cross-session-message>).)*?"
-    r"^[ \t]*#[^\s#]+ (?:닫음|정리 끝) · 남은 일 없음",
-    re.DOTALL | re.MULTILINE,
+WORKER_MESSAGE = re.compile(
+    r'<cross-session-message[^>]*from-name="([^"]+-worker-[^"]+)"[^>]*>(.*?)</cross-session-message>',
+    re.DOTALL,
 )
+DONE_REPORT = re.compile(r"^[ \t]*#[^\s#]+ (?:닫음|정리 끝) · 남은 일 없음", re.MULTILINE)
 
 
 def main() -> None:
@@ -50,7 +49,12 @@ def reported_done_workers(transcript_path: str) -> set[str]:
             entry = json.loads(line)
             if entry.get("type") != "user":
                 continue
-            names.update(DONE_REPORT.findall(message_text(entry.get("message", {}))))
+            for name, body in WORKER_MESSAGE.findall(message_text(entry.get("message", {}))):
+                # 닫음 보고 뒤 같은 이름이 다시 연락하면 같은 이름으로 새로 띄운 세션이다
+                if DONE_REPORT.search(body):
+                    names.add(name)
+                else:
+                    names.discard(name)
     return names
 
 

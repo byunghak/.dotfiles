@@ -2,6 +2,7 @@
 """저장소들의 git worktree 를 분류해 표로 보여주고, `--apply` 면 안전한 것만 지운다.
 
 안전한 것: prunable(디렉터리 없음), 또는 미커밋 변경 없음 + 살아 있는 worker pane 이 기록하지 않음 +
+  최근 3시간 안에 바뀐 파일 없음(무시된 build 산출물 포함) +
   (PR MERGED 이고 HEAD 가 PR head) 또는 (PR 없고 HEAD 가 원격 브랜치에 있음 — 리뷰·검증 scratch).
 나머지(미커밋 변경·원격에 없는 커밋·열린 PR·사용 중)는 표에만 낸다. 로컬 브랜치는 지우지 않는다.
 
@@ -16,6 +17,9 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
+
+
+RECENT_MINUTES = 180
 
 
 class Verdict(enum.Enum):
@@ -89,6 +93,10 @@ def classify(worktree: Worktree, in_use: set[str]) -> Classified:
         return Classified(
             worktree, Verdict.IN_USE, "살아 있는 worker pane 의 @claude_worktrees"
         )
+    if recently_modified(worktree.path):
+        return Classified(
+            worktree, Verdict.IN_USE, f"최근 {RECENT_MINUTES}분 안에 바뀐 파일 있음"
+        )
     dirty = git(worktree.path, "status", "--porcelain").splitlines()
     if dirty:
         return Classified(worktree, Verdict.DIRTY, f"{len(dirty)}개")
@@ -132,6 +140,16 @@ def pull_request_of(worktree: Worktree) -> dict[str, str] | None:
     ).stdout
     pull_requests = json.loads(output)
     return pull_requests[0] if pull_requests else None
+
+
+def recently_modified(path: str) -> bool:
+    # @claude_worktrees 에 아직 안 적은 worker 의 worktree 도 지우지 않게, 무시된 build 산출물까지 수정 시각으로 본다
+    output = subprocess.run(
+        ["find", path, "-mmin", f"-{RECENT_MINUTES}", "-print", "-quit"],
+        capture_output=True,
+        text=True,
+    ).stdout
+    return bool(output.strip())
 
 
 def live_worker_worktrees() -> set[str]:

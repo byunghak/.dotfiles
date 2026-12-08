@@ -23,6 +23,7 @@ esac
 FAKE_CLAUDE = """#!/usr/bin/env bash
 printf '%s' "${@: -1}" > "$WORK/claude-prompt"
 printf '%s\\n' "${@:1:$#-1}" > "$WORK/claude-options"
+printf '%s\\n' "$CLAUDE_CODE_EFFORT_LEVEL" > "$WORK/claude-effort-env"
 """
 
 
@@ -106,15 +107,16 @@ def check_positional_prompt():
 
 
 def check_worker_effort_high():
-    """worker 는 orchestrator(settings 기본 medium)와 달리 high effort 로 뜬다"""
+    """worker 는 env CLAUDE_CODE_EFFORT_LEVEL=high 로 뜬다 — env 는 세션 안 /effort 보다 우선해 덮어쓰기를 막는다"""
     work = make_work_dir()
     result, env = run_spawn(work, ["task"])
     assert result.returncode == 0, result.stderr
     received_prompt(work, env)
+    with open(os.path.join(work, "claude-effort-env")) as fh:
+        assert fh.read().strip() == "high"
+    # --effort 는 env 에 가려 효과가 없으므로 함께 넘기지 않는다
     with open(os.path.join(work, "claude-options")) as fh:
-        options = fh.read().split("\n")
-    assert "--effort" in options, options
-    assert options[options.index("--effort") + 1] == "high", options
+        assert "--effort" not in fh.read().split("\n")
 
 
 def check_missing_prompt_file():

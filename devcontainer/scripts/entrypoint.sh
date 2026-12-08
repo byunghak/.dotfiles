@@ -19,7 +19,7 @@ ok "dotfiles 준비 완료"
 
 # ─── stow (개발 모듈) ─────────────────────────────────────
 cd "$DOTFILES"
-MODULES=(claude git lazygit nvim obsidian tmux zsh)
+MODULES=(claude git lazygit nvim tmux zsh)
 for m in "${MODULES[@]}"; do
 	[[ -d "$DOTFILES/$m" ]] && stow --restow "$m" 2>/dev/null && info "stow: $m"
 done

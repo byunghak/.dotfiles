@@ -34,7 +34,7 @@ stow_modules() {
 }
 
 # 공통 모듈
-stow_modules claude git lazygit nvim tmux obsidian zsh
+stow_modules claude git lazygit nvim tmux zsh
 
 # OS 전용 모듈
 if [[ "$OS" == "Darwin" ]]; then

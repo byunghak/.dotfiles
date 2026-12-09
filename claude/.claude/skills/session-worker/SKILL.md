@@ -34,3 +34,5 @@ description: 세션 묶음의 worker·design 세션으로 시작했을 때 쓴�
   - 리뷰·검증용 worktree(detached, PR 없음): 결과(보고서·로그)를 worktree 밖에 남긴 뒤 `git -C <repo> worktree remove --force <worktree>`
   - 남겨야 하면(열린 PR 후속, orchestrator 보존 지시) `tmux set -p -t "$TMUX_PANE" @claude_worktrees_keep '<경로>'` (여럿이면 `|` 로 잇는다) 로 적고, 보고 줄 바로 위에 `worktree 보존: <경로> — <이유>` 를 쓴다
 - 할 일이 끝나면(PR 머지·정리, 이슈 닫음 또는 외부 답 대기만 남음) 보고 줄을 정확히 `#N 닫음 · 남은 일 없음` 으로 쓴다. 이슈 없이 PR 정리만 했으면 `#N 정리 끝 · 남은 일 없음`. orchestrator 의 Stop hook(`orchestrator-close-check.py`)이 이 줄로 닫을 pane 을 찾는다. pane 은 orchestrator 가 닫는다.
+  - 보고 줄은 줄 맨 앞에 그 줄만 쓴다. 이슈가 없으면 번호 자리에 주제 한 단어를 쓴다: `#worker-cleanup 정리 끝 · 남은 일 없음`. 번호가 여럿이면 줄을 나누지 않고 `#12·#13 닫음 · 남은 일 없음`
+- 하루 넘게 뒤에 확인할 일(예약 실행 결과·외부 반영)이 남으면 세션 안에 예약을 걸고 기다리지 않는다. 보고 줄 바로 위에 `다음 확인: <시각> — <확인할 것·명령>` 을 쓰고 닫음 보고를 한다. orchestrator 가 상태 파일에 옮기고 그 시각 뒤에 새 worker 로 확인한다. 기다리는 동안 idle 세션이 compact 로 token 을 쓰기 때문이다

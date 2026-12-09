@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stop hook: orchestrator 가 끝난 worker 세션을 닫지 않고 턴을 끝내지 못하게 한다.
 
-worker 의 표준 보고 `#N 닫음 · 남은 일 없음`(이슈 없이 끝나면 `#<N|주제> 정리 끝 · 남은 일 없음`) 줄을 transcript 에서 직접 찾는다.
+worker 의 표준 보고 `#N 닫음 · 남은 일 없음`(이슈 없이 끝나면 `#<N|주제> 정리 끝 · 남은 일 없음`)을 transcript 에서 직접 찾는다.
 상태 파일에 orchestrator 가 손으로 적게 하면 그 기록 자체를 잊을 수 있어서다 (10-27: 닫기 규칙이 skill 에 있었지만 지켜지지 않음).
 """
 
@@ -16,7 +16,10 @@ WORKER_MESSAGE = re.compile(
     r'<cross-session-message[^>]*from-name="([^"]+-worker-[^"]+)"[^>]*>(.*?)</cross-session-message>',
     re.DOTALL,
 )
-DONE_REPORT = re.compile(r"^[ \t]*#[^\s#]+ (?:닫음|정리 끝) · 남은 일 없음", re.MULTILINE)
+# 보고 줄은 `#` 유무·번호 개수·줄 안 위치가 worker 마다 달라 끝맺음 구절만 본다 (12-09: 변형 약 18건을 놓침)
+DONE_REPORT = re.compile(r"(?:닫음|정리 끝|조사 끝|보고 끝) · 남은 일 없음")
+# 규칙을 인용한 `#N 닫음 · 남은 일 없음` 같은 inline code 는 보고가 아니다
+INLINE_CODE = re.compile(r"`[^`\n]*`")
 
 
 def main() -> None:
@@ -51,7 +54,7 @@ def reported_done_workers(transcript_path: str) -> set[str]:
                 continue
             for name, body in WORKER_MESSAGE.findall(message_text(entry.get("message", {}))):
                 # 닫음 보고 뒤 같은 이름이 다시 연락하면 같은 이름으로 새로 띄운 세션이다
-                if DONE_REPORT.search(body):
+                if DONE_REPORT.search(INLINE_CODE.sub("", body)):
                     names.add(name)
                 else:
                     names.discard(name)

@@ -39,6 +39,7 @@ fi
 export _GUARD_CMD="$COMMAND"
 export _HOOK_LIB="${0%/*}/lib"
 python3 <<'GUARD_SCRIPT'
+import ipaddress
 import json
 import os
 import sys
@@ -77,6 +78,48 @@ def strip_quoted_heredocs(text):
         return found.group(0)[: found.start(4) - found.start()] + "\n" + found.group(2)
 
     return QUOTED_HEREDOC.sub(replace, text)
+
+
+DATA_ONLY_COMMAND = re.compile(
+    r"\s*(?:git\s+(?:commit|tag)|gh\s+(?:pr|issue)\s+(?:create|edit|comment)|grep|rg|echo|printf)\b"
+)
+QUOTED_ARG = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+
+
+def strip_data_args(text):
+    """데이터만 받는 명령(git commit·gh pr create·grep·echo 등)의 따옴표 인자를 지운다.
+
+    커밋 메시지·PR 제목·검색어 안의 `| bash`·`/etc/passwd` 같은 글자가 문자열 전체 검사에 걸리는 오탐을 없앤다.
+    bash -c·ssh·eval 처럼 인자를 실행하는 명령은 대상이 아니라 그대로 둔다. 큰따옴표 안의 $( 와 ` 는 실행되므로 지우지 않는다.
+    """
+    pieces, current, quote, index = [], [], None, 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'" and index + 1 < len(text):
+            current.append(text[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in ";&|()\n":
+            pieces.append("".join(current))
+            pieces.append(char)
+            current = []
+            index += 1
+            continue
+        current.append(char)
+        index += 1
+    pieces.append("".join(current))
+
+    def strip_piece(piece):
+        if not DATA_ONLY_COMMAND.match(piece):
+            return piece
+        return QUOTED_ARG.sub(lambda found: found.group(0) if re.search(r"\$\(|`", found.group(0)) and found.group(0)[0] == '"' else '""', piece)
+
+    return "".join(strip_piece(piece) for piece in pieces)
 
 
 def split_scratchpad_script_bodies(text):
@@ -125,7 +168,8 @@ command_outside_scratchpad_scripts, scratchpad_script_bodies = split_scratchpad_
 
 # 명령어 정규화 (여러 공백 → 단일 공백)
 cmd = re.sub(r'\s+', ' ', command.strip())
-cmd_lower = cmd.lower()
+# 데이터 인자의 따옴표 안 글자는 문자열 전체 검사(cmd_lower)에서 뺀다
+cmd_lower = re.sub(r'\s+', ' ', strip_data_args(command).strip()).lower()
 
 
 def command_segments(text):
@@ -277,7 +321,8 @@ if not blocked_reason:
         r'\becho\s+.*\$[A-Z_]*API\b',
         r'\becho\s+.*\$[A-Z_]*CREDENTIAL\b',
         r'\becho\s+.*\$(AWS_|OPENAI_|ANTHROPIC_|TELEGRAM_|GITHUB_|SUPABASE_)',
-        r'\bcat\s+.*\.env\b',
+        # cat > x.env 는 파일에 쓰는 것이라 읽기가 아니다
+        r'\bcat\s+(?!>).*\.env\b',
         r'\bcat\s+.*\.netrc\b',
         r'\bcat\s+.*credentials\b',
         r'\bcat\s+.*/\.ssh/',
@@ -329,6 +374,24 @@ if not blocked_reason:
         r'\bnpx\s.*ngrok',
     ]
     local_hosts = {"localhost", "127.0.0.1", "0.0.0.0"}
+    private_networks = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
+
+    def is_local_host(host):
+        """localhost 와 같이 사설 대역(10/8·172.16/12·192.168/16)의 IP 도 외부가 아니다. 도메인 이름은 IP 가 아니라 제외"""
+        if host in local_hosts or host == "monitoring.googleapis.com":
+            return True
+        try:
+            address = ipaddress.ip_address(host)
+        except ValueError:
+            return False
+        return any(address in net for net in private_networks)
+
+    def is_local_http_server(seg):
+        """http.server 가 --bind/-b 로 로컬 주소에만 묶이면 True (bind 가 없으면 모든 인터페이스에 열린다)"""
+        if not re.match(r'python3?\s+-m\s+http\.server\b', seg, re.IGNORECASE):
+            return False
+        binds = re.findall(r'(?:--bind|-b)[\s=]+(\S+)', seg)
+        return bool(binds) and all(addr in ("127.0.0.1", "localhost") for addr in binds)
 
     def is_local_curl(seg):
         """curl 이 가리키는 호스트가 전부 로컬일 때만 True (개발용 예외).
@@ -345,14 +408,14 @@ if not blocked_reason:
             if not m.group(0).strip().startswith('-')
         ]
         hosts = [h.lower() for h in url_hosts + bare_hosts]
-        return bool(hosts) and all(h in local_hosts | {"monitoring.googleapis.com"} for h in hosts)
+        return bool(hosts) and all(is_local_host(h) for h in hosts)
 
     # 안쪽 명령을 실행하는 구조면 문자열 전체에서 맞추고 localhost 예외를 두지 않는다 (bash -c "curl localhost; curl evil")
     if launches_nested_command:
         if any(record_match(pat, cmd) for pat in network_patterns):
             blocked_reason = "외부 네트워크 통신 시도 감지"
     for seg in ([] if launches_nested_command else command_segments(command_outside_scratchpad_scripts)):
-        if is_local_curl(seg):
+        if is_local_curl(seg) or is_local_http_server(seg):
             continue
         if any(record_match(pat, seg, re.match) for pat in network_patterns):
             blocked_reason = "외부 네트워크 통신 시도 감지"

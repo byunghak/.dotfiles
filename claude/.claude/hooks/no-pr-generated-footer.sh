@@ -54,8 +54,33 @@ def targets_pr_body(cmd: str) -> bool:
 
 
 def without_grep_patterns(cmd: str) -> str:
-    """grep 인자로 쓴 marker 는 본문 확인용이라 지운다 (grep -c "Generated with" body.md)"""
-    return re.sub(r"\bgrep\b[^|;&\n]*", "", cmd)
+    """grep·rg 조각은 본문 확인용이라 통째로 지운다 (grep -c "Generated with" body.md)"""
+    try:
+        # 따옴표 안의 | · ; 는 나누지 않아야 'a|b|Generated with' 가 한 인자로 남는다
+        lexer = shlex.shlex(cmd, posix=True, punctuation_chars=";&|\n()<>")
+        lexer.whitespace = " \t\r"
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        # 따옴표가 안 닫히면 조각을 나눌 수 없어 예전 정규식으로 돌아간다
+        return re.sub(r"\bgrep\b[^|;&\n]*", "", cmd)
+    kept: list[str] = []
+    segment: list[str] = []
+
+    def flush() -> None:
+        # 조각의 첫 토큰이 grep 계열이면 인자까지 버리고, 아니면 그대로 남긴다
+        if segment and segment[0].rsplit("/", 1)[-1] not in ("grep", "rg", "egrep"):
+            kept.extend(segment)
+        segment.clear()
+
+    for token in tokens:
+        if re.fullmatch(r"[;&|\n()<>]+", token):
+            flush()
+            kept.append(token)
+        else:
+            segment.append(token)
+    flush()
+    return " ".join(kept)
 
 
 def body_files(cmd: str) -> list[str]:

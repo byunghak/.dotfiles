@@ -37,6 +37,12 @@ def main() -> None:
     ):
         return
     for action, target in close_targets(command):
+        # 변수 target 은 hook 이 값을 모른다 — "not a worker" 로만 막으면 원인을 몰라 같은 명령을 다시 보내므로 따로 알린다
+        if "$" in target:
+            block(
+                f"{action} target {target} is a shell variable — the hook cannot resolve it. "
+                "Write each pane id literally (e.g. -t %123), one kill-pane per pane"
+            )
         title, state = pane_info(target)
         if "-worker-" not in title:
             block(f"{action} target pane {target} is not a worker (title: {title!r})")

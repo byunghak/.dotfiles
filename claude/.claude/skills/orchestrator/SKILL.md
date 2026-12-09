@@ -72,6 +72,7 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
 - 오래 기다리는 worker 도 닫는다. 상태 파일을 갱신할 때 둘을 본다. idle worker 는 compact 로 token 을 계속 쓰고 화면 자리를 차지한다 (12-09: 결정 대기 7개가 1~4일, 예약 대기 4개가 남아 있었다)
   - `결정 필요` 를 보내고 24시간 넘게 답이 없는 worker: 상태 파일 "보류" 칸에 `<이름> — <기다리는 결정 한 줄> · 산출물 <경로>` 로 적고 위 절차로 닫는다. worktree 가 남았으면 worker 에 정리나 keep 기록을 먼저 시킨다. 사용자가 답하면 새 worker 를 띄우고 시작 prompt 에 그 줄과 `앞 worker: <이름>` 을 넣는다
   - worker 보고의 `다음 확인: <시각> — <확인할 것>` 줄: 상태 파일 "다음 확인" 칸에 옮기고 그 worker 는 닫는다. 그 시각이 지난 뒤 상태 파일을 볼 때 새 worker 로 확인을 맡긴다
+  - 상태 파일을 갱신할 때 `python3 ~/.dotfiles/tmux/stale-claude-workers.py <묶음>` 으로 둘과 함께 멈춘 worker 를 찾는다. API 오류로 끊긴 worker 에는 "이어서" 를 보내고, 상태 파일에 없는 worker 는 `이름 (%ID)` 한 줄을 넣고, 결정 대기 24시간 넘은 worker 는 위 "보류" 절차로 닫는다
 - The orchestrator keeps its working state in a status file, not in the conversation, so the context can be compacted without losing anything. Location: the project's `.claude/references/orchestrator.md` names it; default `.claude/plans/<group>-status.md`.
   - Contents, current state only (no history): each worker → issue, PR, 산출물 경로·session id, state, what it is waiting on; pending `결정 필요` with who is waiting; decisions made since the last design hand-off; 자체 결정 누계와 그중 사용자가 뒤집은 수 (결정 규칙표를 넓힐지 좁힐지의 근거); next checks. Keep it under ~150 lines; move finished items out.
   - Update it right after each event (worker report, decision, merge, session start/stop), before replying.

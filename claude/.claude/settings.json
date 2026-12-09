@@ -113,7 +113,7 @@
       "Bash(*killall *)",
       "Bash(*pkill *)",
       "Bash(shutdown:*)",
-      "Bash(*reboot*)",
+      "Bash(reboot:*)",
       "Bash(*chown *)",
       "Bash(mount:*)",
       "Bash(umount:*)",
@@ -560,6 +560,8 @@
     ],
     "soft_deny": [
       "$defaults",
+      "A session-worker (a Claude session whose tmux pane title contains '-worker-') running git add and git commit inside its own git worktree is authorized by the user (12-09): the global CLAUDE.md treats commits inside /work, /github-ship and /write as commit requests, and the orchestrator reviews and merges the worker's PR. This does not cover force push, reset --hard or commits on main.",
+      "Running ~/.dotfiles/tmux/claude-pane-ready.sh <pane> is a read-only status query authorized by the user (12-09): it reads the pane's @claude_state option and input line to see whether a worker is idle before the orchestrator closes it. It does not change, approve or interrupt anything in that pane.",
       "Bash(./scripts/deploy.sh:*) when run outside ~/personal/wid-blog — confirm working directory matches blog-publish skill's stated precondition before deploying"
     ],
     "environment": [

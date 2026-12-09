@@ -553,7 +553,10 @@
   "autoMode": {
     "allow": [
       "$defaults",
-      "세션 묶음 orchestrator 가 자기 tmux pane 에 tmux send-keys 로 '/rename <name>' 과 Enter 만 보내는 것은 허용한다. 다른 텍스트나 키는 허용하지 않는다"
+      "세션 묶음 orchestrator 가 자기 tmux pane 에 tmux send-keys 로 '/rename <name>' 과 Enter 만 보내는 것은 허용한다. 다른 텍스트나 키는 허용하지 않는다",
+      "~/.claude/hooks/idle-compact.py 를 작성·Stop hook 으로 등록하는 것은 허용한다 (사용자 10-30 승인). 이 hook 은 tmux pane 이 55분 이상 idle(@claude_state=idle, agent 0, 입력창 빔)이고 캐시가 아직 만료되지 않았을 때 그 pane 에 '/compact' 와 Enter 만 보낸다. 다른 텍스트나 키는 보내지 않는다",
+      "Editing the user's Claude Code config under ~/.dotfiles/claude/.claude (settings.json permissions/hooks, hooks/*, skills/*, rules/*) or ~/.claude/settings.local.json, when the user asked for that specific change in this conversation",
+      "In the user's personal repo byunghak/.dotfiles and its worktrees, running gh pr create/view/edit/merge with GH_TOKEN=$(gh auth token -u byunghak) prefixed is authorized by the user (11-18): the active gh account is the work account SC-Enzo, which is not a collaborator there, and the token switch is per-command so other sessions keep SC-Enzo. Merges into main still go through the pr-ship-guard ask."
     ],
     "soft_deny": [
       "$defaults",

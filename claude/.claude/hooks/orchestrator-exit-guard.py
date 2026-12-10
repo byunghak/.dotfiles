@@ -36,27 +36,55 @@ def main() -> None:
         "send-keys" in command and "/exit" in command
     ):
         return
-    for action, target in close_targets(command):
-        # 변수 target 은 hook 이 값을 모른다 — "not a worker" 로만 막으면 원인을 몰라 같은 명령을 다시 보내므로 따로 알린다
-        if "$" in target:
-            block(
-                f"{action} target {target} is a shell variable — the hook cannot resolve it. "
-                "Write each pane id literally (e.g. -t %123), one kill-pane per pane"
-            )
-        title, state = pane_info(target)
-        if "-worker-" not in title:
-            block(f"{action} target pane {target} is not a worker (title: {title!r})")
-        if action == "kill-pane" and state in RUNNING_STATES:
-            block(
-                f"kill-pane target pane {target} is {state} — wait until it is idle (title: {title!r})"
-            )
-        leftover = leftover_worktrees(target)
-        if leftover:
-            block(
-                f"{action} target pane {target} still has worktrees it created: {', '.join(leftover)} "
-                f"(title: {title!r}). Have the worker remove them, or record kept paths in "
-                f"@claude_worktrees_keep with a reason (session-worker skill)"
-            )
+    loops = literal_loop_values(command)
+    for action, raw_target in close_targets(command):
+        for target in resolve_target(raw_target, loops):
+            check_target(action, target)
+
+
+def check_target(action: str, target: str) -> None:
+    # 변수 target 은 hook 이 값을 모른다 — "not a worker" 로만 막으면 원인을 몰라 같은 명령을 다시 보내므로 따로 알린다
+    if "$" in target:
+        block(
+            f"{action} target {target} is a shell variable — the hook cannot resolve it. "
+            "Write each pane id literally (e.g. -t %123), or loop over literal ids only (for p in %1 %2)"
+        )
+    title, state = pane_info(target)
+    if "-worker-" not in title:
+        block(f"{action} target pane {target} is not a worker (title: {title!r})")
+    if action == "kill-pane" and state in RUNNING_STATES:
+        block(
+            f"kill-pane target pane {target} is {state} — wait until it is idle (title: {title!r})"
+        )
+    leftover = leftover_worktrees(target)
+    if leftover:
+        block(
+            f"{action} target pane {target} still has worktrees it created: {', '.join(leftover)} "
+            f"(title: {title!r}). Have the worker remove them, or record kept paths in "
+            f"@claude_worktrees_keep with a reason (session-worker skill)"
+        )
+
+
+def literal_loop_values(command: str) -> dict[str, list[str]]:
+    """`for p in %1 %2; do` 의 변수 → pane id 목록. 목록이 모두 리터럴 pane id 일 때만 담는다."""
+    loops: dict[str, list[str]] = {}
+    for name, items in re.findall(
+        r"\bfor\s+([A-Za-z_]\w*)\s+in\s+([^;\n]*?)\s*[;\n]\s*do\b", command
+    ):
+        values = [value.strip("'\"") for value in items.split()]
+        # 루프 안에서 같은 변수에 다시 대입하면 값이 바뀔 수 있으니 펼치지 않는다
+        reassigned = re.search(rf"(?<![\w$]){name}=", command)
+        if values and not reassigned and all(re.fullmatch(r"%\d+", v) for v in values):
+            loops.setdefault(name, []).extend(values)
+    return loops
+
+
+def resolve_target(target: str, loops: dict[str, list[str]]) -> list[str]:
+    # 루프 변수($p·${p})면 목록의 pane 을 하나씩 검사한다 — 하나라도 걸리면 명령 전체를 막는다
+    match = re.fullmatch(r"\$\{?([A-Za-z_]\w*)\}?", target)
+    if match and match.group(1) in loops:
+        return loops[match.group(1)]
+    return [target]
 
 
 def close_targets(command: str) -> list[tuple[str, str]]:

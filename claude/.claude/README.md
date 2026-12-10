@@ -120,7 +120,7 @@ flowchart LR
 
 ## Plugins (16개)
 
-`superpowers`, `claude-md-management`, `claude-hud`, `hookify`, `skill-creator`, `serena`, `context7`, `playwright`, `security-guidance`, `frontend-design`, `learning-output-style`, LSP(`pyright`, `typescript`, `rust-analyzer`, `gopls`, `swift`)
+`superpowers`, `claude-md-management`, `claude-hud`, `hookify`, `skill-creator`, `serena`, `context7`, `playwright`(꺼짐 — 브라우저 작업은 claude-in-chrome), `security-guidance`, `frontend-design`, `learning-output-style`, LSP(`pyright`, `typescript`, `rust-analyzer`, `gopls`, `swift`)
 
 ## 커스터마이징
 

@@ -5,6 +5,7 @@ effort: high
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash(ls:*), Bash(cat:*), Bash(hugo:*), Bash(find:*), Bash(mkdir:*), Agent, AskUserQuestion
 description: Use when 블로그·발행용 글(content/posts 같은 사이트 글)을 기획하거나 초고를 쓰거나 고칠 때. 글감·링크만 있고 무슨 이야기를 할지 안 잡혔을 때, 이미 써 둔 글이나 발행된 글을 고쳐야 할 때를 포함한다. 설계 문서(docs/design)는 design-doc, Slack·DM 답변은 share-message 가 맡는다.
 argument-hint: <글감 한 줄, URL> | <slug | 파일 경로 | 텍스트 블록>
+disable-model-invocation: true
 ---
 
 ## Context

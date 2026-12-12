@@ -45,7 +45,8 @@
       "Bash(git merge --no-edit *)",
       "Bash(tmux send-keys -t %*)",
       "Bash(launchctl bootout gui/501/local.personal.status-report)",
-      "Bash(launchctl print gui/501/local.personal.status-report:*)"
+      "Bash(launchctl print gui/501/local.personal.status-report:*)",
+      "Bash(open https://github.com/*)"
     ],
     "deny": [
       "mcp__claude_ai_Google_Docs",

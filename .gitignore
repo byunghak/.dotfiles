@@ -35,3 +35,6 @@ research_notes/
 # skills CLI 로 설치한 외부 skill (프로젝트 .claude/skills 에서 symlink, 설정 아님)
 .agents/
 skills-lock.json
+
+# 회사 예시가 든 skill references (~/.dotfiles-work 로의 symlink)
+claude/.claude/skills/share-message/references

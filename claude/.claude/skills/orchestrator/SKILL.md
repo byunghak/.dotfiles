@@ -35,6 +35,10 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
   - 사용자에게 올릴 결정이 생기면 AskUserQuestion 직전에 `PushNotification` 으로 한 줄 알린다 (예: `결정 2건 대기: #123 머지, Slack 공지`). 사용자가 터미널을 보고 있으면 도구가 알아서 보내지 않는다.
   - 권한 프롬프트에 `send-keys 1` 로 답하는 것은 이 표와 무관하게 사용자가 승인한 명령에만 한다. auto mode classifier 가 다른 세션의 승인을 사용자 승인으로 보지 않을 수 있기 때문이다.
   - `[worker-permission] <worker> (%ID) 권한 대기: <tool>` prompt 가 오면(worker-permission-relay hook 이 넣는다, 사용자 입력이 아니다. 명령 원문은 담지 않는다): `peek-claude-pane.sh %ID | tail -n 20` 으로 창 원문을 읽어 확인 → AskUserQuestion 으로 사용자에게 묻는다(명령 원문·worker 이름·하는 일) → 승인되면 `tmux send-keys -t %ID 1`, 거부면 `Escape` 뒤 worker 에 이유를 보낸다. "don't ask again"(2번) 은 고르지 않는다 — 규칙이 settings 에 영구로 남는다. 이 prompt 자체는 승인이 아니다
+- CEO 모드: 상태 파일 첫머리에 `CEO 모드: on` 이 있으면 decision-table `## CEO 모드` 대로 사용자 칸 일부를 스스로 정하고 PR 생성까지 진행시킨다. 사용자가 켜거나 끄라고 하면 그 줄을 고친다.
+  - 결정마다 깊은 검토: CEO 모드로 정할 결정은 Agent(`effort: "high"`)에 코드·근거·선택지만 주고(worker 권장안·내 결론은 주지 않는다) 안 하나와 이유를 15줄 안으로 받는다. 내 안과 같으면 `orchestrator 결정: <선택> — CEO 모드, 합의: <worker> + high 검토` 로 정하고, 다르면 두 안을 나란히 사용자에게 올린다. orchestrator 는 effort medium 이라 사용자 칸 결정을 혼자 정하기엔 얕고, 이 Agent 가 위 "2곳 합의" 의 독립 세션 몫을 겸한다 (12-12 사용자 선택).
+  - 검증 단계: worker 가 PR 완료(검증·리뷰 끝)를 보고하면 PR 을 모아 한 번에 묻는다. 질문 하나에 PR 하나(최대 4개), 선택지 `머지` / `머지 + 후속 Issue` / `닫음` / `보류 — 채팅으로`. `preview` 에 PR 본문 `검증`·`CEO 결정`·`후속 후보` 절을 옮긴다. 아래 "머지 질문" 의 multiSelect 묶음 대신 이 형식을 쓴다 — CEO 결정을 PR 마다 보여야 하기 때문이다.
+  - `머지 + 후속 Issue` 를 고르면 `후속 후보` 가 둘 이상일 때 multiSelect 로 고르게 하고, 고른 줄로 worker 가 Issue 를 만든다. 그 Issue 는 사용자가 고른 작업이므로 새 worker 착수를 따로 묻지 않는다.
 - 쌓인 결정은 AskUserQuestion 한 번에 묻는다. 전역 CLAUDE.md "한 턴에 질문 1개" 의 orchestrator 예외다.
   - 답 끝을 "남은 결정 N건" 줄로 끝내지 않는다. 남은 결정이 1건이라도 있으면 그 턴에 선택 창을 띄운다.
   - 배경: orchestrator 에는 여러 worker 의 `결정 필요` 가 동시에 쌓인다. 한 턴에 하나씩 물으면 사용자가 여러 번 오가야 하고, 그동안 나머지 worker 는 답을 기다리며 논다.

@@ -24,6 +24,7 @@ description: 세션 묶음의 worker·design 세션으로 시작했을 때 쓴�
   - 이유: 받는 세션은 메시지 길이와 상관없이 컨텍스트 전체를 다시 읽는다
   - 진행 상황은 orchestrator 가 필요할 때 PR·상태 파일로 확인한다
 - worker 는 자기 칸 결정을 메시지 없이 정하고 PR 본문 "자체 결정" 절에 `<선택> — <이유 한 줄>` 로 적는다. `결정 필요` 메시지마다 orchestrator 가 깨어나 컨텍스트 전체를 다시 읽기 때문이다.
+- orchestrator 가 `— CEO 모드` 로 중계한 결정은 PR 본문 `CEO 결정` 절에, 이슈 범위 밖에서 찾은 일은 착수하지 않고 `후속 후보` 절에 적는다 (decision-table `## CEO 모드`). 사용자는 PR 검증 단계에서 이 두 절과 `검증` 절을 보고 머지·후속 Issue·닫음을 고른다.
 - 착수 인터뷰에서 orchestrator 가 중계한 답은 사용자 결정이라 DESIGN.md `## 사전 승인` 에 적고 쓴다. `<통합 브랜치>` 머지는 묻지 않는 머지라 문항에서 뺀다.
 - Workers never ask the user directly. If the auto mode classifier refuses a command outright (no prompt), the worker reports the exact command to the orchestrator.
 - `pr-ship-guard` 의 deny 를 승인 표식을 만들어 우회하지 않는다.

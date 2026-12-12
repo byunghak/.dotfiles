@@ -56,17 +56,24 @@ padding() {
 
 # "▓▓▓▓▓▓░░░░ 3/5 5027-kafka-spread — #5027 Kafka 노드 쏠림 · 머지 결정 대기", 이름은 tmux 제목줄과 같은 상태 색
 print_progress_lines() {
-	[ -n "$TMUX_PANE" ] || return 0
+	local pane="$TMUX_PANE"
+	# background job 세션은 TMUX_PANE 이 없어, 작업 경로 아래 상태 파일을 가진 orchestrator 칸을 대신 찾는다
+	if [ -z "$pane" ] && [ -n "$cwd" ]; then
+		pane=$(tmux list-panes -a -F '#{pane_id}	#{@claude_orchestrator}	#{@claude_status_file}' 2>/dev/null |
+			awk -F '\t' -v dir="$cwd/" '$2 == "1" && index($3, dir) == 1 { print $1 }')
+		[ "$(printf '%s\n' "$pane" | grep -c .)" = 1 ] || return 0
+	fi
+	[ -n "$pane" ] || return 0
 	local own_title group
-	own_title=$(tmux display-message -p -t "$TMUX_PANE" '#{pane_title}' 2>/dev/null)
+	own_title=$(tmux display-message -p -t "$pane" '#{pane_title}' 2>/dev/null)
 	case "$own_title" in
 	*-orchestrator*) ;;
 	*) return 0 ;;
 	esac
 	group=${own_title#✳ }
 	group=${group%%-orchestrator*}
-	tmux list-panes -t "$TMUX_PANE" -F '#{pane_id}	#{@claude_state}	#{@claude_agents_running}	#{pane_title}	#{@claude_progress}	#{@claude_activity}' |
-		awk -F '\t' -v own="$TMUX_PANE" -v group="$group" '
+	tmux list-panes -t "$pane" -F '#{pane_id}	#{@claude_state}	#{@claude_agents_running}	#{pane_title}	#{@claude_progress}	#{@claude_activity}' |
+		awk -F '\t' -v own="$pane" -v group="$group" '
 			$1 == own { next }
 			{
 				name = $4

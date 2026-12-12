@@ -314,7 +314,7 @@ git -C <wt> rev-parse --absolute-git-dir
 codex 는 이 명령 하나만 단독으로 부른다. `<git-dir>` 에는 앞 호출 결과를 그대로 넣는다. 이 자리에 `$(…)` 를 쓰거나 다른 명령을 `&&`·`;` 로 잇지 않는다. 그러면 allow 규칙 `Bash(codex review --base:*)` 에 걸리지 않아 auto mode 분류기가 판정하고, 코드를 외부로 보내는 명령이라 `[Unsanctioned Communication]` 로 거부된다. `codex review` 에는 `-C` 가 없고, 작업 디렉토리 밖에서 따로 부른 `cd` 는 다음 호출로 이어지지 않는다. 그래서 `<wt>` 가 지금 작업 디렉토리가 아닐 때만 앞에 `cd <wt> &&` 를 붙인다.
 
 ```bash
-codex review --base origin/<base> > <git-dir>/codex-review-<PR>.txt 2>&1
+codex review --base origin/<base> > "<git-dir>/codex-review-<PR>.txt" 2>&1
 ```
 
 - 출력 파일은 위 경로로 고정한다 (그 worktree 의 git 디렉토리 안이라 커밋에 섞이지 않고, 재실행하면 덮어쓴다)

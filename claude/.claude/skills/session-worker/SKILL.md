@@ -17,6 +17,12 @@ description: 세션 묶음의 worker·design 세션으로 시작했을 때 쓴�
 
 - Workers find their orchestrator in `ListAgents` by name prefix. Route decisions outside the worker column of the 결정 규칙표 as `결정 필요: <질문 1개>` with options and a recommendation, then wait; ask the user directly only if no orchestrator is active. 권장안이 따르는 기준(RC·DESIGN·decision-log 절, 기준 구현 동작)을 `기준: <절>` 한 줄로 붙인다 — orchestrator 가 결정 규칙표 셋째 칸으로 바로 정할 수 있게. 기준이 없으면 `기준: 없음` 으로 적는다.
   - 기능·계약·설계 선택의 `결정 필요` 는 보내기 전에 두 조사를 끝내고 선택지마다 결과를 붙인다. ① 연동된 상대 쪽 동작(클라이언트 worker 는 서버, 서버 worker 는 클라이언트) — 값의 출처와 상대 쪽이 같은 칸·기능을 어떻게 쓰는지. 상대 저장소 조사는 그쪽 orchestrator 에 요청한다 ② 기준 구현과 업계 대형 구현 비교 — 비교 대상은 프로젝트 `.claude/references/orchestrator.md` 에 있다. 못 본 것은 `미확인` 으로 적고, 선택지마다 `상대 쪽(서버|클라이언트): 같음/다름/미확인 · 기준 구현: 같음/다름/미확인` 을 붙인다. 머지·삭제 같은 실행 승인에는 붙이지 않는다 (11-29 사용자)
+  - 같은 `결정 필요` 끝에 자가 점검 4줄을 붙인다. 빈칸은 `미확인 — <이유>` 로 쓴다. 빠지면 orchestrator 가 반려한다. 12-12 측정에서 권장안이 갈린 질문의 37% 가 보내기 전 조사로 막을 수 있던 정보 결함이었고, 비교 표시는 45% 만 붙었다
+    1. `점검 기준 구현:` 프로젝트 비교 문서에서 본 줄
+    2. `점검 상대 쪽:` 상대 쪽·짝 플랫폼·이전 버전 동작
+    3. `점검 이전 결정:` decision-log·DESIGN `## 사전 승인`·CLAUDE.md 를 grep 한 결과 한 줄
+    4. `점검 근거 사실:` 권장 근거를 이번 턴에 확인한 출처(파일:줄·명령)
+  - 모든 `결정 필요` 에 `왜 지금 묻나:` 한 줄과, 선택지마다 `→ 바뀌는 것: <파일·동작·되돌리기>` 한 줄을 붙인다. 권장안이 갈린 질문의 22% 가 설명 부족이었다
 - worker 로 실행 중이면 다른 skill·agent 가 사용자에게 묻는 지점(AskUserQuestion, "사용자에게 확인")도 결정 규칙표로 가른다. worker 칸이면 스스로 정하고, 나머지는 `결정 필요` 로 보낸다. 사용자는 worker pane 에 답하지 않아 그 자리에서 멈추기 때문이다 (예: 리뷰 코멘트 반영은 worker 칸, 리뷰 답변 게시는 사용자 칸 / `github-ship` agent 의 PR 분리 질문 — orchestrator 칸). orchestrator 가 떠 있으면 `worker-ask-guard` hook 이 worker pane 의 AskUserQuestion 을 deny 한다.
 - 세션 간 메시지는 받는 쪽이 할 일이 있을 때만 보낸다 — `결정 필요`, 완료, 막힘. 착수·진행·수신 확인("받았습니다")은 보내지 않는다. 완료 보고는 PR·리뷰·머지 결과를 한 통에 묶는다
   - worker 는 진척을 자기 pane 옵션에 직접 적는다: `tmux set -p -t "$TMUX_PANE" @claude_progress '<끝낸 단계 수>/<전체 단계 수> #N 짧은 제목 · 지금 하는 일·기다리는 것'`. 단계는 worker 가 세운 계획(PR·작업 단위) 기준이다. 계획을 세우자마자 `0/<전체>` 로 적고, 단계를 끝내거나 기다리는 것이 바뀔 때마다 고친다. 계획이 바뀌어 전체 수가 달라지면 그 수로 고친다. 수는 늘 숫자로 적는다: 전체를 아직 모르면 지금 계획으로 어림해 적고 알게 되면 고친다 (`?` 금지). 메시지가 아니라 orchestrator 를 깨우지 않는다

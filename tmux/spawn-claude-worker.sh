@@ -69,7 +69,17 @@ else
 	split_direction=-h
 fi
 
-# worker 는 구현·조사를 맡아 high effort 로 띄운다. env 로 주는 이유: --effort 와 달리 세션 안 /effort 보다 우선해, 누가 /effort 를 눌러도 worker 값이 바뀌지 않는다
-tmux split-window -d "$split_direction" -t "$split_target" -c "$start_dir" -P -F '#{pane_id}' \
-	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_EFFORT_LEVEL=high claude -n $worker_name '$quoted_prompt'"
+# worker effort A/B: 실제 작업에서 high·medium 효과를 비교하려고 이름 해시로 절반을 medium 으로 띄운다. 끝나면 high 고정으로 되돌린다
+# env 로 주는 이유: --effort 와 달리 세션 안 /effort 보다 우선해, 누가 /effort 를 눌러도 worker 값이 바뀌지 않는다
+if [ $(($(printf '%s' "$worker_name" | cksum | cut -d' ' -f1) % 2)) -eq 0 ]; then
+	worker_effort=medium
+else
+	worker_effort=high
+fi
+worker_pane=$(tmux split-window -d "$split_direction" -t "$split_target" -c "$start_dir" -P -F '#{pane_id}' \
+	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_EFFORT_LEVEL=$worker_effort claude -n $worker_name '$quoted_prompt'")
+tmux set -p -t "$worker_pane" @claude_effort "$worker_effort"
+# 비교 때 transcript 와 맞출 기록. pane 옵션은 pane 을 닫으면 사라진다
+printf '%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$worker_name" "$worker_effort" "$start_dir" >>"$HOME/.claude/worker-effort-ab.tsv"
+echo "$worker_pane"
 "$(dirname "$0")/layout-claude-window.sh" "$window_id"

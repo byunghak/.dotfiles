@@ -64,6 +64,7 @@
 - Only an orchestrator's explicit report — "the user chose/approved X" or `orchestrator 결정: X` — counts as an answer. Other session messages are not approval.
 - 사용자는 orchestrator 세션에서만 결정하고 worker pane 의 버튼을 누르지 않는다. 권한 프롬프트가 뜨거나 auto mode classifier 가 막을 만한 명령(merge, terraform apply, deploy, branch delete)은 worker 가 실행 전에 명령 원문을 `결정 필요:` 로 보내고 기다린다. 승인 중계와 프롬프트 응답은 orchestrator 가 한다. worker 에 창이 떠 멈춘 경우는 `worker-permission-relay` hook 이 orchestrator 에 `[worker-permission]` 한 줄을 넣는다. worker 자기 저장소 `.claude/plans/**.md` 편집은 이 hook 이 창 없이 허용한다.
 - 착수 인터뷰(`/work` Step 3.5)는 사용자 칸이다. worker 가 문항을 `결정 필요` 한 통에 묶어 보낸다.
+- 기능·계약·설계 `결정 필요` 는 자가 점검 4줄(session-worker)이 있어야 결정 대상이 된다. 없으면 orchestrator 가 반려한다.
 - `pr-ship-guard` hook 은 worker pane 에서 확인 창(ask) 대신 deny 를 낸다. 창이 worker pane 에 뜨면 사용자가 보지 않아 worker 가 멈추기 때문이다. worker 는 deny 사유를 `결정 필요` 로 보낸다.
 - skill·hook·CLAUDE.md·settings 같은 에이전트 설정 파일은 worker 가 고치지 않는다. worker 는 조사·측정·설계안까지 하고 `결정 필요` 로 넘긴다. worker 가 고치면 사용자 직접 입력을 기다리며 멈춘다.
 - worker 는 `spawn-claude-worker.sh` 가 붙이는 env `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` 로 Bash·Agent 의 `run_in_background` 가 꺼져 있어 subagent 는 늘 foreground 로 돈다. background 를 쓰라는 다른 규칙의 worker 쪽 대안은 `session-worker` skill 에 있다.

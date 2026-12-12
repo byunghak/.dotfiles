@@ -299,11 +299,22 @@ Agent tool (subagent_type: code-reviewer)로 병렬 호출. 각 agent에게 PR d
 
 ### codex 리뷰 (모든 강도)
 
-다른 회사 모델이 Claude 리뷰어와 다른 곳을 보도록, code-reviewer agent 와 같은 메시지에 Bash 를 나란히 불러 함께 돌린다. Bash 는 foreground 로, `timeout: 600000` 을 준다 (실행 1~9분). `run_in_background`·`until`/`while pgrep` 대기 루프·`sleep` 으로 끝나기를 기다리지 않는다 — Bash 가 끝나면 결과가 바로 돌아온다.
+다른 회사 모델이 Claude 리뷰어와 다른 곳을 보도록, code-reviewer agent 와 같은 메시지에 codex Bash 를 나란히 불러 함께 돌린다. codex Bash 는 foreground 로, `timeout: 600000` 을 준다 (실행 1~9분). `run_in_background`·`until`/`while pgrep` 대기 루프·`sleep` 으로 끝나기를 기다리지 않는다 — Bash 가 끝나면 결과가 바로 돌아온다.
+
+그 전에 아래 두 명령을 각각 따로 Bash 로 부른다. `<wt>` 는 PR 브랜치가 체크아웃된 디렉토리(worktree 면 그 worktree)다.
 
 ```bash
-git fetch -q origin <base>
-codex review --base origin/<base> > "$(git rev-parse --absolute-git-dir)/codex-review-<PR>.txt" 2>&1
+git -C <wt> fetch -q origin <base>
+```
+
+```bash
+git -C <wt> rev-parse --absolute-git-dir
+```
+
+codex 는 이 명령 하나만 단독으로 부른다. `<git-dir>` 에는 앞 호출 결과를 그대로 넣는다. 이 자리에 `$(…)` 를 쓰거나 다른 명령을 `&&`·`;` 로 잇지 않는다. 그러면 allow 규칙 `Bash(codex review --base:*)` 에 걸리지 않아 auto mode 분류기가 판정하고, 코드를 외부로 보내는 명령이라 `[Unsanctioned Communication]` 로 거부된다. `codex review` 에는 `-C` 가 없고, 작업 디렉토리 밖에서 따로 부른 `cd` 는 다음 호출로 이어지지 않는다. 그래서 `<wt>` 가 지금 작업 디렉토리가 아닐 때만 앞에 `cd <wt> &&` 를 붙인다.
+
+```bash
+codex review --base origin/<base> > <git-dir>/codex-review-<PR>.txt 2>&1
 ```
 
 - 출력 파일은 위 경로로 고정한다 (그 worktree 의 git 디렉토리 안이라 커밋에 섞이지 않고, 재실행하면 덮어쓴다)

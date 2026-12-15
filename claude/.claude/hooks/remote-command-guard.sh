@@ -255,6 +255,37 @@ def runs_at_command(patterns):
     return any(record_match(pat, seg, re.match) for seg in segments for pat in patterns)
 
 
+COMMAND_PREFIX_WORDS = {
+    "env", "command", "exec", "nohup", "time", "doas", "sudo", "rtk", "nice", "xargs", "timeout",
+    "!", "do", "then", "else", "elif", "{",
+}
+
+
+def is_command_position(text, position):
+    """position 의 sh/bash 가 명령 자리(조각 처음, 또는 VAR=val·env·command 같은 접두 뒤)인지. 따옴표 안이면 안쪽 명령일 수 있어 True."""
+    quote, start, index = None, 0, 0
+    while index < position:
+        char = text[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        elif char in ";&|()`\n":
+            start = index + 1
+        index += 1
+    if quote:
+        return True
+    return all(
+        word in COMMAND_PREFIX_WORDS
+        or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=\S*|-\S+|\d+[smhd]?", word)
+        for word in text[start:position].split()
+    )
+
+
 def shell_c_runs_substitution(text):
     """sh -c 가 받는 인자 범위(따옴표 밖의 ; & | 줄바꿈 전까지)에 $( 나 ` 가 있으면 True.
 
@@ -262,6 +293,9 @@ def shell_c_runs_substitution(text):
     """
     # macOS 는 대소문자를 가리지 않아 BASH 도 bash 로 실행된다
     for found in re.finditer(r"\b(?:ba|z|da|k)?sh\s+(?:-\S+\s+)*-\S*c\b", text, re.IGNORECASE):
+        # grep 인자·wait-until.sh 인자처럼 명령 자리가 아닌 sh 는 실행하는 셸이 아니다
+        if not is_command_position(text, found.start()):
+            continue
         quote, index = None, found.end()
         while index < len(text):
             char = text[index]

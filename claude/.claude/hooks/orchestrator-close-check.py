@@ -31,7 +31,7 @@ def main() -> None:
     if not pane or not pane_title(pane).endswith("-orchestrator"):
         return
     open_workers = sorted(reported_done_workers(hook_input["transcript_path"]) & live_pane_titles())
-    if not open_workers:
+    if not open_workers or already_blocked(pane, open_workers):
         return
     reason = (
         "작업이 끝났다고 보고한 worker 세션이 아직 열려 있다: "
@@ -40,6 +40,29 @@ def main() -> None:
         "busy 면 이유를 사용자에게 말하고 턴을 끝내도 된다."
     )
     print(json.dumps({"decision": "block", "reason": reason}, ensure_ascii=False))
+
+
+def already_blocked(pane: str, open_workers: list[str]) -> bool:
+    # 같은 worker 집합을 이미 한 번 막았으면 다시 막지 않는다 — worker 가 더해지면 집합이 달라 다시 막는다
+    recorded = read_blocked(pane)
+    current = "|".join(open_workers)
+    if recorded == current:
+        return True
+    write_blocked(pane, current)
+    return False
+
+
+def read_blocked(pane: str) -> str:
+    return subprocess.run(
+        ["tmux", "display", "-p", "-t", pane, "#{@claude_close_blocked}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def write_blocked(pane: str, value: str) -> None:
+    subprocess.run(["tmux", "set", "-p", "-t", pane, "@claude_close_blocked", value], check=True)
 
 
 def reported_done_workers(transcript_path: str) -> set[str]:

@@ -51,5 +51,21 @@ class DoneReportTest(unittest.TestCase):
         self.assertEqual(close_check.reported_done_workers(path), set())
 
 
+class AlreadyBlockedTest(unittest.TestCase):
+    def setUp(self):
+        self.store = {}
+        close_check.read_blocked = lambda pane: self.store.get(pane, "")
+        close_check.write_blocked = lambda pane, value: self.store.__setitem__(pane, value)
+
+    def test_same_set_blocks_once(self):
+        self.assertFalse(close_check.already_blocked("%1", ["a-worker-1"]))
+        self.assertTrue(close_check.already_blocked("%1", ["a-worker-1"]))
+
+    def test_new_worker_blocks_again(self):
+        close_check.already_blocked("%1", ["a-worker-1"])
+        self.assertFalse(close_check.already_blocked("%1", ["a-worker-1", "b-worker-2"]))
+        self.assertTrue(close_check.already_blocked("%1", ["a-worker-1", "b-worker-2"]))
+
+
 if __name__ == "__main__":
     unittest.main()

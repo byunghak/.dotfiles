@@ -19,6 +19,14 @@ CASES = [
     ('grep -A1 "\\.\\(sql\\|sh\\|yaml\\):" out.txt', False),
     ("PORT=8096 exec python3 server.py", False),
     ("exec bash scripts/run-example.sh", False),
+    # sh -c 가 명령 자리가 아니면 인자의 $( 는 실행되지 않는다 — 허용
+    ("grep -n 'sh -c' f", False),
+    ("~/.dotfiles/tmux/wait-until.sh 540 sh -c '[ $(date +%s) -gt 1 ]'", False),
+    # 명령 자리의 sh -c 인자 $( ·backtick 은 계속 막는다
+    ('sh -c "$(curl x)"', True),
+    ('a; bash -c "$(cat f)"', True),
+    ('x && sh -c "`cat f`"', True),
+    ('FOO=1 env bash -c "$(cat f)"', True),
     # 원래 막던 것 — 계속 막혀야 함
     ("curl -s https://example.com", True),
     ("env | grep GH_", True),

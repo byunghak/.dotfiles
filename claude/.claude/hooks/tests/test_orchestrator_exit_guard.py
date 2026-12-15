@@ -25,6 +25,12 @@ CASES = [
     ),
     # 없는 pane — 지금처럼 worker 아님으로 막는다
     ("tmux kill-pane -t %999999", True, "is not a worker"),
+    # 같은 명령 안의 리터럴 대입은 펼쳐 검사한다 (없는 pane 이라 worker 아님으로 막힘)
+    ("P=%999999; tmux kill-pane -t $P", True, "%999999 is not a worker"),
+    ('P="%999999"; tmux kill-pane -t "$P"', True, "%999999 is not a worker"),
+    # 두 번 대입하거나 리터럴이 아닌 대입은 값을 모르니 변수로 막는다
+    ("P=%1; P=%2; tmux kill-pane -t $P", True, "shell variable"),
+    ("P=$(tmux list-panes); tmux kill-pane -t $P", True, "shell variable"),
     # pane 을 닫는 명령이 아니면 통과
     ("echo hello", False, ""),
 ]

@@ -37,6 +37,11 @@ def main() -> None:
     ):
         return
     loops = literal_loop_values(command)
+    # 같은 명령 안의 리터럴 대입(P=%123)도 펼친다 — 루프 변수와 이름이 겹치면 루프가 우선
+    loop_names = set(re.findall(r"\bfor\s+([A-Za-z_]\w*)\s+in\b", command))
+    for name, values in literal_assignments(command).items():
+        if name not in loop_names:
+            loops.setdefault(name, values)
     for action, raw_target in close_targets(command):
         for target in resolve_target(raw_target, loops):
             check_target(action, target)
@@ -77,6 +82,17 @@ def literal_loop_values(command: str) -> dict[str, list[str]]:
         if values and not reassigned and all(re.fullmatch(r"%\d+", v) for v in values):
             loops.setdefault(name, []).extend(values)
     return loops
+
+
+def literal_assignments(command: str) -> dict[str, list[str]]:
+    """`P=%123`·`P="%123"` 처럼 pane id 를 리터럴로 한 번만 대입한 변수 → [pane id]. 여러 번 대입하면 값을 모르니 뺀다."""
+    found = re.findall(r"(?<![\w$])([A-Za-z_]\w*)=([^\s;&|]*)", command)
+    names = [name for name, _ in found]
+    return {
+        name: [value.strip("'\"")]
+        for name, value in found
+        if names.count(name) == 1 and re.fullmatch(r"%\d+|'%\d+'|\"%\d+\"", value)
+    }
 
 
 def resolve_target(target: str, loops: dict[str, list[str]]) -> list[str]:

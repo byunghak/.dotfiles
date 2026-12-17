@@ -538,6 +538,9 @@ if blocked_reason:
     print(f"BLOCKED: {blocked_reason}", file=sys.stderr)
     print(f"Pattern: {matched_pattern}", file=sys.stderr)
     print(f"Command: {safe_cmd}", file=sys.stderr)
+    # curl 차단은 대부분 공개 파일 받기라 같은 명령 재시도를 줄이려고 대안을 함께 알린다
+    if re.search(r'\bcurl(\s|$)', cmd):
+        print("Hint: GitHub 파일은 gh api -H \"Accept: application/vnd.github.raw\" repos/<owner>/<repo>/contents/<path>, 웹 페이지는 WebFetch 도구를 쓸 것", file=sys.stderr)
     sys.exit(2)
 
 if scratchpad_script_curls:

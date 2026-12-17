@@ -79,3 +79,17 @@ check: ...         (research check 줄)
 ```
 
 - 보고는 결론 3줄 + 제안 상위 3개 + 산출물 경로. 제안 채택은 받는 쪽(orchestrator·사용자)이 정한다
+
+## 주기 실행 (launchd)
+
+```
+launchd 월 10:00 ─▶ scripts/run.sh ─▶ ~/.local/bin/claude -p "/cc-weekly-review …" (cwd ~/.dotfiles)
+                                  ─▶ 산출물 .claude/plans/cc-weekly-review-<MMDD>.md
+                                  ─▶ 한 줄 .claude/plans/cc-weekly-review-runs.log (orchestrator 가 읽고 보고)
+```
+
+- tmux pane·Claude.app 없이 돈다. Mac 이 잠들어 놓친 실행은 깨어난 뒤 1회 돈다 (launchd `StartCalendarInterval`)
+- 같은 날 산출물이 있으면 `-<MMDD>-<HHMM>.md` 로 쓴다. 상한: 90분(`timeout`)·$20(`--max-budget-usd`)
+- 로그 `~/.claude/state/cc-weekly-review/run.log`, 마지막 결과 JSON `last-run.json`
+- 설치: plist 를 `~/Library/LaunchAgents/` 로 복사한 뒤 `launchctl bootstrap gui/501 ~/Library/LaunchAgents/local.personal.cc-weekly-review.plist`
+- 수동 1회: `launchctl kickstart gui/501/local.personal.cc-weekly-review`

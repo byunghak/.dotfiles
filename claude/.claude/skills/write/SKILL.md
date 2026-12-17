@@ -179,7 +179,7 @@ Brainstorming 완료 + 모든 article ready 시, **Compose 전환과 초고 개�
 
 #### Step 2C: Edit Mode
 
-`references/edit-rewriting-rules.md`를 로드해서 상세 원칙 적용.
+`references/edit-rewriting-rules.md`를 로드해서 상세 원칙 적용. 한국어 글이면 `~/.claude/references/ai-tells.md` 도 읽는다 (필체 프로파일이 우선).
 
 1. **글 파악**: 언어 감지, 플랫폼 추정(블로그/링크드인/기타), 핵심 메시지 추출
 2. **리라이팅**: rewriting-rules.md의 언어·플랫폼별 원칙 적용. 단, **필체 프로파일이 기본 원칙과 충돌 시 프로파일 우선**.

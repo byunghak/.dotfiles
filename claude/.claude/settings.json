@@ -11,6 +11,7 @@
     "allow": [
       "Bash(xcrun simctl shutdown:*)",
       "Bash(codex review --base:*)",
+      "Bash(~/.dotfiles/claude/.claude/bin/codex-review.sh:*)",
       "Read(*)",
       "Write(*)",
       "Edit(*)",

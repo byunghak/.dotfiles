@@ -30,12 +30,18 @@ first_pane=$(tmux list-panes -t "$window_id" -F '#{pane_id}' | head -1)
 if [ "$orchestrator_pane" != "$first_pane" ]; then
 	tmux swap-pane -d -s "$orchestrator_pane" -t "$first_pane" \; select-pane -t "$active_pane"
 fi
-# pane 구성과 window 크기가 지난 배치 그대로면 main-vertical 을 건너뛴다
+# pane 구성·window 크기·orchestrator 너비가 지난 배치 그대로면 main-vertical 을 건너뛴다
 # main-vertical 은 worker 를 모두 같은 높이로 폈다가 다시 접게 해 claude 가 pane 마다 2~3번 다시 그린다
-layout_key="$(tmux list-panes -t "$window_id" -F '#{pane_id}' | tr '\n' ' ')$(tmux display-message -p -t "$window_id" '#{window_width}x#{window_height}')"
-if [ "$layout_key" != "$(tmux show-options -wqv -t "$window_id" @claude_layout_key)" ]; then
+# orchestrator 너비를 넣어야 마우스로 끌어 너비만 바뀐 window 도 다시 배치된다
+layout_key_now() {
+	printf '%s%s w%s' "$(tmux list-panes -t "$window_id" -F '#{pane_id}' | tr '\n' ' ')" \
+		"$(tmux display-message -p -t "$window_id" '#{window_width}x#{window_height}')" \
+		"$(tmux display-message -p -t "$orchestrator_pane" '#{pane_width}')"
+}
+if [ "$(layout_key_now)" != "$(tmux show-options -wqv -t "$window_id" @claude_layout_key)" ]; then
 	tmux select-layout -t "$window_id" main-vertical
-	tmux set-option -wq -t "$window_id" @claude_layout_key "$layout_key"
+	# 배치 뒤 너비로 저장해야 다음 호출에서 같은 key 로 건너뛴다
+	tmux set-option -wq -t "$window_id" @claude_layout_key "$(layout_key_now)"
 fi
 
 # worker 가 하나 이하면 접을 것이 없다

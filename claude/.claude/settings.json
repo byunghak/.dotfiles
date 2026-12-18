@@ -125,7 +125,7 @@
     ],
     "defaultMode": "auto"
   },
-  "model": "opus",
+  "model": "opus[1m]",
   "skillOverrides": {
     "anthropic-skills:built-in-browser": "off",
     "anthropic-skills:computer-use": "off",

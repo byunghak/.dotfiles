@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """멈춘 worker pane 을 `<이름> (<pane>) — <사유>` 한 줄씩 낸다. 실행: stale-claude-workers.py [<묶음>]
 
-orchestrator 가 상태 파일을 갱신할 때 부른다. 진척 줄만으로는 안 보이는 세 가지를 잡는다:
+orchestrator 가 상태 파일을 갱신할 때 부른다. 진척 줄만으로는 안 보이는 다섯 가지를 잡는다:
   - API 오류: transcript 마지막 assistant 항목이 API 오류인 idle worker (보고 없이 턴이 끊김)
   - 상태 파일 누락: 그 묶음 상태 파일에 이름도 pane id 도 없는 worker (idle-clear 뒤 orchestrator 가 모름)
   - 결정 대기: 마지막 SendMessage 가 `결정 필요:` 이고 24시간 넘게 답(cross-session-message)이 없는 worker
+  - orchestrator 없음: 이름에 -worker- 가 있는데 접두어 <묶음>-orchestrator pane 이 없음 (권한 중계·닫기 hook 밖)
+  - 이름 없음: claude pane 인데 이름에 -worker-·-orchestrator 가 없음 (<묶음> 인자가 있으면 그 orchestrator 와 같은 경로만)
 화면 내용·메시지 본문은 내지 않는다. 상태 파일은 orchestrator pane 의 @claude_status_file →
 프로젝트 .claude/references/orchestrator.md 에 적힌 경로 → .claude/plans/<묶음>-status.md 순으로 찾는다.
 """
@@ -184,6 +186,18 @@ def missing_reason(pane, status_text):
     return "상태 파일에 이름·pane id 없음"
 
 
+def unnamed_reason(pane, orchestrators, only_group):
+    """claude pane 인데 이름이 worker·orchestrator 규칙 밖인 pane"""
+    if not pane["state"] or "-worker-" in pane["name"] or "-orchestrator" in pane["name"]:
+        return None
+    if only_group:
+        # 묶음 소속을 알 수 없으니 그 묶음 orchestrator 와 같은 경로일 때만 낸다
+        orchestrator = orchestrators.get(only_group)
+        if orchestrator is None or orchestrator["cwd"] != pane["cwd"]:
+            return None
+    return "이름 없음 — worker·orchestrator 이름 규칙 밖 (권한 중계·닫기 hook 밖)"
+
+
 def main():
     only_group = sys.argv[1] if len(sys.argv) > 1 else None
     panes = list_panes()
@@ -195,6 +209,9 @@ def main():
     status_texts = {}
     now = datetime.now(timezone.utc)
     for pane in panes:
+        reason = unnamed_reason(pane, orchestrators, only_group)
+        if reason:
+            print(f"{pane['name']} ({pane['id']}) — {reason}")
         if "-worker-" not in pane["name"]:
             continue
         group = pane["name"].split("-worker-", 1)[0]
@@ -210,6 +227,9 @@ def main():
                     status_texts[group] = fh.read()
         entries = transcript_entries(pane["session"])
         reasons = [
+            None
+            if group in orchestrators
+            else f"orchestrator 없음 — {group}-orchestrator pane 이 없어 권한 중계·닫기 hook 밖",
             api_error_reason(pane, entries),
             missing_reason(pane, status_texts[group]),
             decision_wait_reason(pane, entries, now),

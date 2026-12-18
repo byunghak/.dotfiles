@@ -193,8 +193,8 @@ def check_no_status_file():
     env = Env()
     env.pane("%2", "g-worker-a", "idle", [assistant_text("API Error: x", 30, True)])
     lines = env.run()
-    assert len(lines_for(lines, "g-worker-a")) == 1, lines
-    assert "API 오류" in lines_for(lines, "g-worker-a")[0], lines
+    assert [l for l in lines_for(lines, "g-worker-a") if "API 오류" in l], lines
+    assert not [l for l in lines if "상태 파일" in l], lines
 
 
 def check_decision_wait():
@@ -245,6 +245,34 @@ def check_ignores_non_worker():
     env.pane("%1", "g-orchestrator", "idle", [assistant_text("API Error: x", 30, True)])
     env.panes.append("%9\thost.local\t\t\t\t/tmp")
     assert env.run() == []
+
+
+def check_orchestrator_missing():
+    """접두어 orchestrator pane 이 없는 worker 만 잡는다"""
+    env = Env()
+    env.pane("%1", "g-orchestrator", "idle")
+    env.pane("%2", "g-worker-a", "idle", [])
+    env.pane("%3", "old-worker-b", "idle", [])
+    lines = env.run()
+    assert "orchestrator 없음" in lines_for(lines, "old-worker-b")[0], lines
+    assert not [l for l in lines_for(lines, "g-worker-a") if "orchestrator 없음" in l], lines
+    assert not lines_for(env.run("g"), "old-worker-b")
+
+
+def check_unnamed_pane():
+    """claude pane 인데 이름 규칙 밖이면 잡고, 일반 pane·규칙 안 이름은 건너뛴다. 묶음 인자는 같은 경로만"""
+    env = Env()
+    env.pane("%1", "g-orchestrator", "idle")
+    env.pane("%2", "g-worker-a", "idle", [])
+    env.pane("%3", "Branched session (Branch 2)", "idle", [])
+    env.pane("%4", "/compact (Branch)", "busy", [], cwd="/elsewhere")
+    env.panes.append("%9\thost.local\t\t\t\t/tmp")
+    lines = env.run()
+    unnamed = [l for l in lines if "이름 없음" in l]
+    assert len(unnamed) == 2, lines
+    assert not [l for l in lines if l.startswith("host.local")], lines
+    scoped = [l for l in env.run("g") if "이름 없음" in l]
+    assert len(scoped) == 1 and "(%3)" in scoped[0], scoped
 
 
 if __name__ == "__main__":

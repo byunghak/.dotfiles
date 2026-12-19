@@ -18,7 +18,7 @@
   - 프로젝트 추가 관점이 있으면 프로젝트 추가 파일대로
 - 경로 리뷰어(경로→리뷰어 표의 리뷰어, `security-reviewer` 포함)가 하나라도 붙는 PR 은 관점을 버그·형제 일관성 2개로, 추가+삭제 300줄 초과면 설계를 더해 3개 (경로 리뷰어와 체크리스트가 겹친다 — 관점 지적의 24% 가 같은 파일 ±3줄을 경로 리뷰어도 지적). 테스트·설계 조건은 아래 표보다 이 줄이 우선한다
 - 경로 리뷰어가 없는 작은 PR 은 관점을 한두 개로 (토큰 절감 — 리뷰 에이전트가 PR 당 5개·각 120k~220k 이던 일): 추가+삭제 50줄 초과 300줄 이하면 버그 1개, 새 분기·조건 표가 있으면 테스트를 더해 2개. 설계는 다음 PR 이 이 PR 의 API·계약을 쓰거나 공개 API 를 바꿀 때만 더한다. 300줄 초과는 버그·설계 2개에, 새 분기·조건 표가 있을 때만 테스트를 더한다 (테스트 관점이 가장 오래 걸렸다 — 10일 82회 12.4h, high 2건)
-- 호출 effort (토큰 절감): 버그 관점은 정의값(`high`) 그대로, 설계·테스트·형제 일관성 관점은 Agent 호출에 `effort: "medium"` 을 준다. 보안·성능 관점은 정의값
+- 호출 effort (토큰 절감): 버그·보안·성능 관점은 `code-reviewer`(정의 `high`), 설계·테스트·형제 일관성 관점은 `code-reviewer-medium`(정의 `medium`)으로 띄운다. Agent 도구에 effort 칸이 없는 세션이 있어 호출 인자로는 낮춰지지 않는다 (7일 Agent 호출 2,106회 중 medium 0회)
 - 신뢰도 75 필터는 `~/.claude/agents/github-ship.md` Phase 4 를 따른다
 - 프롬프트: diff 범위 `<base>..HEAD`, worktree 경로, 관점 1개, 마무리 검증 로그 경로들(precheck·selfmut 포함)
 - 보고 형식은 경로별 리뷰어와 같게 요구한다: 맨 위 `판정: PASS | NEEDS ATTENTION | FAIL` (FAIL = critical/high 1건 이상, NEEDS ATTENTION = medium 이하만), 지적은 `[critical|high|medium|low] file:line`, PR 이 바꾸지 않은 줄이면 끝에 `(범위 밖)`
@@ -27,7 +27,7 @@
     - 견고성: 지금은 맞지만 입력·호출 순서·동시성 가정이 깨지면 틀어진다. 빠진 검증·테스트
     - 원칙: `code-principles.md`·언어별 rules 의 규칙 위반. 규칙 이름을 그대로 적는다 (`[low][원칙:직교성]`). 규칙 이름을 댈 수 없으면 취향
     - 취향: 위에 들지 않는 이름·구조·주석 선호
-- `code-reviewer` 프롬프트에 넣는다: "agent-memory 에 쓰지 않는다 (Self-Evolution Protocol 생략). 읽기는 MEMORY.md 색인에서 이번 diff 와 맞는 항목만" (토큰 절감 — 3일 159회에 쓰기 301회·읽기 551회)
+- `code-reviewer`·`code-reviewer-medium` 프롬프트에 넣는다: "agent-memory 에 쓰지 않는다 (Self-Evolution Protocol 생략). 읽기는 MEMORY.md 색인에서 이번 diff 와 맞는 항목만" (토큰 절감 — 3일 159회에 쓰기 301회·읽기 551회)
 - 모든 리뷰어·implementer 프롬프트에 넣는다: "보고는 마지막 메시지 하나로만. SendMessage 로 같은 보고를 따로 보내지 않는다" (같은 보고가 두 번씩 오던 문제)
 - 지적을 받으면 반영 lane 에 넘기기 전에 메인이 리뷰어 사이 중복을 합친다 (같은 지적은 한 줄, 낸 리뷰어 목록만)
   - 리뷰어끼리 같은 줄에 맞서는 지적을 내면(고쳐라 · 그대로 둬라) 합치지 않고 아래 재확인으로 가른다

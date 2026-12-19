@@ -10,6 +10,10 @@
   "permissions": {
     "allow": [
       "Bash(xcrun simctl shutdown:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git -C * add *)",
+      "Bash(git -C * commit *)",
       "Bash(codex review --base:*)",
       "Bash(~/.dotfiles/claude/.claude/bin/codex-review.sh:*)",
       "Read(*)",

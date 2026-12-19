@@ -408,11 +408,19 @@ if not blocked_reason:
         r'\bnpx\s.*ngrok',
     ]
     local_hosts = {"localhost", "127.0.0.1", "0.0.0.0"}
+    # 인증 API·패키지 받기처럼 WebFetch 로 못 바꾸는 공개 호스트. 접미사가 아니라 정확히 같은 호스트만 허용
+    allowed_hosts = {
+        "monitoring.googleapis.com",
+        "storage.googleapis.com",
+        "repo1.maven.org",
+        "unity.applovin.com",
+        "raw.githubusercontent.com",
+    }
     private_networks = [ipaddress.ip_network(net) for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")]
 
     def is_local_host(host):
         """localhost 와 같이 사설 대역(10/8·172.16/12·192.168/16)의 IP 도 외부가 아니다. 도메인 이름은 IP 가 아니라 제외"""
-        if host in local_hosts or host == "monitoring.googleapis.com":
+        if host in local_hosts or host in allowed_hosts:
             return True
         try:
             address = ipaddress.ip_address(host)

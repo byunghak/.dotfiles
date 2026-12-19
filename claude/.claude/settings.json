@@ -193,6 +193,16 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "Skill|Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/ship-review-guard.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {

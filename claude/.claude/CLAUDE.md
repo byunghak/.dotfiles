@@ -12,6 +12,7 @@
 # Git
 
 - "PR 리뷰 해봅시다"·"이 PR 확인해 주세요" 는 무엇을 왜 바꾸는지 요약 요청이다. code-reviewer 병렬 리뷰는 버그 찾기·"코드 리뷰 돌려줘" 처럼 명시할 때만
+- 리뷰 agent 재리뷰(코드·문서·plan 모두)는 이전 critical·high 반영 확인만 시키고 2회까지. 그 뒤에도 남은 지적은 목록과 함께 사용자에게 계속할지 묻는다 (12-19: 문서 리뷰가 19라운드·44 agent 까지 돌았다)
 - 사용자가 부른 `/work`·`/github-ship`·`/write` 안의 커밋은 커밋 요청으로 본다
 - 커밋 절차(브랜치 확인·PR 분리·diff 검토·메시지 확인)는 `github-ship` agent 를 따른다
 - `git stash` 금지. stash 목록은 worktree 끼리 공유돼 다른 세션이 지울 수 있다. 임시 보관은 wip 커밋·patch 파일로

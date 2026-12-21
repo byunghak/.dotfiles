@@ -10,7 +10,8 @@
 #   그 window 로 들어가면 .tmux.conf 의 session-window-changed hook 이 지운다
 # 여러 이벤트에 같은 스크립트를 걸고 hook_event_name 으로 나눠, 상태 규칙을 한곳에 둔다
 # 일부 이벤트의 stdout 은 모델 컨텍스트로 들어가므로 아무것도 출력하지 않는다
-# 알려진 공백: 권한 거부·Esc 중단 뒤에는 실행되는 hook 이 없어 다음 이벤트까지 이전 상태가 남는다
+# - @claude_wait_agents: 권한 답을 기다리는 subagent id 목록(앞뒤 공백 포함). 모두 풀리면 @claude_state_before_wait 로 되돌린다
+# 알려진 공백: 권한 창 거부·시간 초과·Esc 중단 뒤에는 실행되는 hook 이 없어, 거부된 쪽의 다음 도구가 끝날 때까지 이전 상태가 남는다
 # 모든 도구 호출마다 두 번씩 돌므로, 현재 값은 tmux 한 번으로 읽고 바뀐 값만 tmux 한 번에 묶어 쓴다
 
 # 조상 프로세스 중 tmux pane_pid 와 같은 것을 찾아 그 pane id 를 출력한다
@@ -46,9 +47,9 @@ IFS=$'\t' read -r EVENT SESSION_ID AGENT_ID TOOL_NAME NOTIFICATION_TYPE TOOL_COM
 # agent_id 가 없으면 존재하지 않는 옵션 이름을 읽어 빈 값이 되게 한다
 SEP=$'\x1f'
 # WINDOW_SEEN: 이 pane 의 window 가 attach 된 session 의 현재 window 면 1
-IFS=$SEP read -r CUR_STATE CUR_SESSION CUR_ACTIVITY CUR_BEFORE_WAIT CUR_BORDER CUR_AGENT CUR_DONE WINDOW_SEEN CUR_ORCHESTRATOR TITLE_ORCHESTRATOR < <(
+IFS=$SEP read -r CUR_STATE CUR_SESSION CUR_ACTIVITY CUR_BEFORE_WAIT CUR_BORDER CUR_AGENT CUR_DONE WINDOW_SEEN CUR_ORCHESTRATOR CUR_WAIT_AGENTS TITLE_ORCHESTRATOR < <(
 	tmux display-message -p -t "$TMUX_PANE" \
-		"#{@claude_state}${SEP}#{@claude_session}${SEP}#{@claude_activity}${SEP}#{@claude_state_before_wait}${SEP}#{pane-border-status}${SEP}#{@claude_agent_${AGENT_ID//-/_}}${SEP}#{@claude_done}${SEP}#{&&:#{window_active},#{session_attached}}${SEP}#{@claude_orchestrator}${SEP}#{m:*-orchestrator*,#{pane_title}}" 2>/dev/null
+		"#{@claude_state}${SEP}#{@claude_session}${SEP}#{@claude_activity}${SEP}#{@claude_state_before_wait}${SEP}#{pane-border-status}${SEP}#{@claude_agent_${AGENT_ID//-/_}}${SEP}#{@claude_done}${SEP}#{&&:#{window_active},#{session_attached}}${SEP}#{@claude_orchestrator}${SEP}#{@claude_wait_agents}${SEP}#{m:*-orchestrator*,#{pane_title}}" 2>/dev/null
 )
 
 TMUX_COMMANDS=()
@@ -168,23 +169,44 @@ classify_activity() {
 	esac
 }
 
+# 기다리던 subagent 를 목록에서 뺀다. 다른 subagent 의 이벤트로는 풀리지 않게 자기 id 가 있을 때만 바꾼다
+release_wait_agent() {
+	local remaining
+	if [[ $CUR_WAIT_AGENTS != *" $AGENT_ID "* ]]; then
+		return
+	fi
+	remaining=${CUR_WAIT_AGENTS/" $AGENT_ID "/ }
+	if [ -n "${remaining// /}" ]; then
+		queue_pane_option @claude_wait_agents "$remaining" "$CUR_WAIT_AGENTS"
+		return
+	fi
+	queue_pane_option @claude_wait_agents "" "$CUR_WAIT_AGENTS"
+	if [ -n "$CUR_BEFORE_WAIT" ]; then
+		queue_pane_option @claude_state "$CUR_BEFORE_WAIT" "$CUR_STATE"
+		queue_pane_option @claude_state_before_wait "" "$CUR_BEFORE_WAIT"
+	fi
+}
+
 # subagent 이벤트: agent 수만 고치고 main 상태는 그대로 둔다
 # SubagentStart 없이 도구 이벤트가 먼저 와도(teammate 등) 세도록 도구 이벤트에서도 등록한다
 if [ "$AGENT_ID" != "-" ]; then
 	case "$EVENT" in
-	SubagentStop) track_agent stop ;;
+	SubagentStop)
+		track_agent stop
+		release_wait_agent
+		;;
 	SubagentStart | PreToolUse) track_agent start ;;
 	PostToolUse | PostToolUseFailure)
 		track_agent start
-		# subagent 의 권한 요청이 승인됐으면 결정 대기 직전 상태(main 의 상태)로 되돌린다
-		if [ -n "$CUR_BEFORE_WAIT" ]; then
-			queue_pane_option @claude_state "$CUR_BEFORE_WAIT" "$CUR_STATE"
-			queue_pane_option @claude_state_before_wait "" "$CUR_BEFORE_WAIT"
-		fi
+		# 도구가 끝났으면 권한 요청이 승인됐거나 거부된 뒤 다시 일하는 것이다. 결정 대기 직전 상태(main 의 상태)로 되돌린다
+		release_wait_agent
 		;;
 	PermissionRequest)
 		if [ "$CUR_STATE" != "waiting" ]; then
 			queue_pane_option @claude_state_before_wait "$CUR_STATE" "$CUR_BEFORE_WAIT"
+		fi
+		if [[ $CUR_WAIT_AGENTS != *" $AGENT_ID "* ]]; then
+			queue_pane_option @claude_wait_agents "${CUR_WAIT_AGENTS:- }$AGENT_ID " "$CUR_WAIT_AGENTS"
 		fi
 		queue_pane_option @claude_state waiting "$CUR_STATE"
 		;;
@@ -273,7 +295,13 @@ Stop)
 Notification)
 	case "$NOTIFICATION_TYPE" in
 	idle_prompt) STATE=idle ;;
-	permission_prompt | elicitation_dialog | elicitation_url_dialog) STATE=waiting ;;
+	permission_prompt | elicitation_dialog | elicitation_url_dialog)
+		# 권한 창이 뜨고 몇 초 뒤에 agent_id 없이 온다. 이미 대기면 되돌릴 상태를 지우지 않게 그대로 둔다
+		if [ "$CUR_STATE" = "waiting" ]; then
+			exit 0
+		fi
+		STATE=waiting
+		;;
 	*) exit 0 ;;
 	esac
 	;;
@@ -285,6 +313,7 @@ esac
 queue_pane_option @claude_activity "$ACTIVITY" "$CUR_ACTIVITY"
 queue_pane_option @claude_state "$STATE" "$CUR_STATE"
 queue_pane_option @claude_state_before_wait "" "$CUR_BEFORE_WAIT"
+queue_pane_option @claude_wait_agents "" "$CUR_WAIT_AGENTS"
 # 모든 hook 입력에 session_id 가 있으므로 매번 본다. SessionStart 에서만 적으면 hook 추가 전에 시작한 세션은 bind C-r 을 못 쓴다
 if [ "$SESSION_ID" != "-" ]; then
 	queue_pane_option @claude_session "$SESSION_ID" "$CUR_SESSION"

@@ -1,6 +1,7 @@
 {
   "cleanupPeriodDays": 120,
   "env": {
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6",
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "90",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     "ENABLE_CODE_SECURITY_REVIEW": "0",
@@ -560,7 +561,7 @@
   "language": "korean",
   "alwaysThinkingEnabled": true,
   "modelSettings": {
-    "claude-opus-5-5": {
+    "claude-opus-5-6": {
       "effortLevel": "medium"
     }
   },

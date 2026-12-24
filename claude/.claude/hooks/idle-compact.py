@@ -24,7 +24,7 @@ from pathlib import Path
 _IDLE_SECONDS = int(os.environ.get("IDLE_COMPACT_SECONDS", "3300"))
 _CACHE_TTL_SECONDS = int(os.environ.get("IDLE_COMPACT_TTL_SECONDS", "3600"))
 # orchestrator 컨텍스트가 이보다 크면 _LARGE_IDLE_SECONDS 만 기다린다. 5분은 사용자가 답을 읽고 이어 물을 시간이다
-_LARGE_CONTEXT_TOKENS = int(os.environ.get("IDLE_CLEAR_LARGE_TOKENS", "200000"))
+_LARGE_CONTEXT_TOKENS = int(os.environ.get("IDLE_CLEAR_LARGE_TOKENS", "400000"))
 _LARGE_IDLE_SECONDS = int(os.environ.get("IDLE_CLEAR_LARGE_SECONDS", "300"))
 # Mac 잠자기 동안 sleep 도 멈추므로 짧게 끊어 벽시계로 다시 잰다
 _POLL_SECONDS = 60

@@ -21,16 +21,16 @@ class _Slept(Exception):
 @pytest.mark.parametrize(
     ("title", "tokens", "idle_minutes", "overrides", "expected"),
     [
-        (_ORCHESTRATOR, 250_000, 6, {}, _FLUSH),
-        (_ORCHESTRATOR, 250_000, 4, {}, _WAIT),
-        (_ORCHESTRATOR, 150_000, 6, {}, _WAIT),
-        (_ORCHESTRATOR, 150_000, 56, {}, _FLUSH),
-        (_ORCHESTRATOR, 250_000, 61, {}, []),
-        (_ORCHESTRATOR, 250_000, 6, {"prompt_empty": False}, _WAIT),
-        (_ORCHESTRATOR, 250_000, 6, {"state": "busy"}, _WAIT),
-        (_ORCHESTRATOR, 250_000, 6, {"compacted": True}, _WAIT),
-        (_WORKER, 250_000, 6, {}, _WAIT),
-        (_WORKER, 250_000, 56, {}, ["/compact"]),
+        (_ORCHESTRATOR, 450_000, 6, {}, _FLUSH),
+        (_ORCHESTRATOR, 450_000, 4, {}, _WAIT),
+        (_ORCHESTRATOR, 350_000, 6, {}, _WAIT),
+        (_ORCHESTRATOR, 350_000, 56, {}, _FLUSH),
+        (_ORCHESTRATOR, 450_000, 61, {}, []),
+        (_ORCHESTRATOR, 450_000, 6, {"prompt_empty": False}, _WAIT),
+        (_ORCHESTRATOR, 450_000, 6, {"state": "busy"}, _WAIT),
+        (_ORCHESTRATOR, 450_000, 6, {"compacted": True}, _WAIT),
+        (_WORKER, 450_000, 6, {}, _WAIT),
+        (_WORKER, 450_000, 56, {}, ["/compact"]),
     ],
 )
 def test_start_condition(

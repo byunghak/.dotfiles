@@ -7,6 +7,7 @@
 orchestrator pane(제목이 *-orchestrator)은 compact 대신 상태 파일 갱신을 요청하고, 갱신이 확인되면 /clear 한 뒤
 상태 파일과 직전 transcript 로 이어가게 한다. compact 요약은 상태 파일보다 커서(orchestrator 실측: compact 직후 104K, 새 시작 48K) 다시 빨리 찬다.
 갱신이 확인되지 않으면 compact 한다.
+orchestrator 는 컨텍스트가 크면 5분만 idle 이어도 같은 절차로 clear 한다. 턴마다 전체를 다시 읽는 비용을 줄인다.
 
 Stop 마다 pane 의 마지막 활동 시각만 갱신하고, 대기 프로세스는 pane 당 하나만 둔다.
 출력이 없으므로 대화 컨텍스트에 아무것도 넣지 않는다.
@@ -22,6 +23,9 @@ from pathlib import Path
 # 캐시 TTL(1시간) 전에 compact 가 끝나도록 5분 여유를 둔다
 _IDLE_SECONDS = int(os.environ.get("IDLE_COMPACT_SECONDS", "3300"))
 _CACHE_TTL_SECONDS = int(os.environ.get("IDLE_COMPACT_TTL_SECONDS", "3600"))
+# orchestrator 컨텍스트가 이보다 크면 _LARGE_IDLE_SECONDS 만 기다린다. 5분은 사용자가 답을 읽고 이어 물을 시간이다
+_LARGE_CONTEXT_TOKENS = int(os.environ.get("IDLE_CLEAR_LARGE_TOKENS", "200000"))
+_LARGE_IDLE_SECONDS = int(os.environ.get("IDLE_CLEAR_LARGE_SECONDS", "300"))
 # Mac 잠자기 동안 sleep 도 멈추므로 짧게 끊어 벽시계로 다시 잰다
 _POLL_SECONDS = 60
 # 이보다 작으면 다시 쓰는 비용보다 compact 비용이 커서 하지 않는다. compact 직후 반복도 이것으로 막는다
@@ -65,12 +69,12 @@ def _wait_and_compact(pane: str) -> None:
         if not since:
             return
         idle = time.time() - int(since)
-        if idle < _IDLE_SECONDS:
+        if idle < _IDLE_SECONDS and not _large_orchestrator_due(pane, idle):
             time.sleep(min(_POLL_SECONDS, _IDLE_SECONDS - idle))
             continue
         # 잠자기에서 깨어 이미 TTL 이 지났으면 compact 가 전체를 다시 쓰고도 얻는 게 없다
         if idle < _CACHE_TTL_SECONDS and _ready_to_compact(pane):
-            if _pane_title(pane).endswith("-orchestrator"):
+            if _is_orchestrator(pane):
                 _flush_then_clear(pane)
             else:
                 _send_line(pane, "/compact")
@@ -78,6 +82,19 @@ def _wait_and_compact(pane: str) -> None:
         if _get_option(pane, _SINCE) == since:
             _unset_option(pane, _WAITER)
             return
+
+
+def _large_orchestrator_due(pane: str, idle: float) -> bool:
+    return (
+        idle >= _LARGE_IDLE_SECONDS
+        and _is_orchestrator(pane)
+        and _last_context_tokens(_get_option(pane, _TRANSCRIPT)) > _LARGE_CONTEXT_TOKENS
+        and _ready_to_compact(pane)
+    )
+
+
+def _is_orchestrator(pane: str) -> bool:
+    return _pane_title(pane).endswith("-orchestrator")
 
 
 def _ready_to_compact(pane: str) -> bool:
@@ -109,6 +126,9 @@ def _last_context_tokens(transcript: str) -> int:
         transcript_file.seek(max(0, path.stat().st_size - _TAIL_BYTES))
         tail = transcript_file.read().decode(errors="ignore").splitlines()
     for line in reversed(tail):
+        # compact 뒤 응답이 없으면 그 앞의 usage 는 지금 크기가 아니다
+        if _is_compact_boundary(line):
+            return 0
         if '"usage"' not in line:
             continue
         try:
@@ -121,6 +141,15 @@ def _last_context_tokens(transcript: str) -> int:
             + usage.get("cache_read_input_tokens", 0)
         )
     return 0
+
+
+def _is_compact_boundary(line: str) -> bool:
+    if "compact_boundary" not in line:
+        return False
+    try:
+        return json.loads(line).get("subtype") == "compact_boundary"
+    except json.JSONDecodeError:
+        return False
 
 
 def _flush_then_clear(pane: str) -> None:
@@ -148,8 +177,8 @@ def _flush_then_clear(pane: str) -> None:
 def _flush_prompt(pane: str) -> str:
     # send-keys 로 한 줄에 넣으므로 줄바꿈 없이 쓴다 (줄바꿈은 제출로 처리된다)
     return (
-        "[idle-clear] 캐시 만료 전에 이 세션을 /clear 한다. 상태 파일을 지금 상태로 갱신하고"
-        "(진행 중 질문·기다리는 worker·다음 확인할 것, 바뀐 것이 없으면 touch), "
+        "[idle-clear] 이 세션을 /clear 한다. 상태 파일을 지금 상태로 갱신하고"
+        "(진행 중 질문·사용자와 논의 중인 내용과 사용자 답 원문·기다리는 worker·다음 확인할 것, 바뀐 것이 없으면 touch), "
         "끝난 항목은 같은 폴더의 <group>-status-archive.md 끝에 옮겨 상태 파일을 150줄 안으로 줄이고, "
         f"`tmux set -p -t {pane} {_STATUS_FILE} <상태 파일 절대 경로>` 를 실행한 뒤 다른 일 없이 턴을 끝낼 것."
     )

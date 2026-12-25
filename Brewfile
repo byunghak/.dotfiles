@@ -28,7 +28,7 @@ brew "stylua"
 brew "gh"             # GitHub CLI (PR, issue, workflow)
 
 # AI
-cask "claude-code"    # Claude Code CLI (aliases.zsh: c·zrc 등, tmux: bind g·i·C-r)
+cask "claude-code@latest"    # Claude Code CLI (aliases.zsh: c·zrc 등, tmux: bind g·i·C-r)
 brew "rtk"            # Claude Code Bash hook (settings.json: rtk hook claude, RTK.md)
 
 # Obsidian

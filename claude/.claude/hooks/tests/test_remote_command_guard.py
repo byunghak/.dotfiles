@@ -27,6 +27,19 @@ CASES = [
     ('a; bash -c "$(cat f)"', True),
     ('x && sh -c "`cat f`"', True),
     ('FOO=1 env bash -c "$(cat f)"', True),
+    # curl -o 의 파일 이름은 호스트가 아니다 — 허용
+    ("curl -sL https://raw.githubusercontent.com/a/b/2.6.md -o o26.md", False),
+    ("curl -sLo o26.md https://raw.githubusercontent.com/a/b/2.6.md", False),
+    ("curl -s --output o26.md https://raw.githubusercontent.com/a/b/2.6.md", False),
+    # -o 가 있어도 허용 안 된 호스트는 막는다
+    ("curl -sL https://example.com/a -o o26.md", True),
+    ("curl -o a.md evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl -o a.md -o b.md evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl https://raw.githubusercontent.com/a/b/2.6.md -o https://evil.com", True),
+    # -o 가 앞 옵션의 값이면 뒤는 URL 이다
+    ("curl -H -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl -Ho evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl -o -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
     # 원래 막던 것 — 계속 막혀야 함
     ("curl -s https://example.com", True),
     ("env | grep GH_", True),

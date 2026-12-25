@@ -435,6 +435,25 @@ if not blocked_reason:
         binds = re.findall(r'(?:--bind|-b)[\s=]+(\S+)', seg)
         return bool(binds) and all(addr in ("127.0.0.1", "localhost") for addr in binds)
 
+    def without_output_names(seg):
+        """curl -o·--output 의 파일 이름을 뺀 문자열. `-o a.md` 의 a.md 를 호스트로 세지 않기 위해서다.
+
+        바로 앞이 값을 받을 수 있는 옵션이면 -o 가 그 값일 수 있어(`-H -o evil.com`) 빼지 않는다.
+        """
+        no_value_option = r'-[fgkLsSv]+|--(?:fail|silent|show-error|location|compressed)'
+        kept, previous, after_output = [], '', False
+        for token in seg.split():
+            if after_output and re.fullmatch(r'[A-Za-z0-9._-]+', token):
+                previous, after_output = '', False
+                continue
+            can_be_option = not re.match(r'[\'"\\]*-', previous) and previous != '\\'
+            after_output = bool(re.fullmatch(r'-[fgkLsSv]*o|--output', token)) and (
+                can_be_option or bool(re.fullmatch(no_value_option, previous))
+            )
+            kept.append(token)
+            previous = token
+        return ' '.join(kept)
+
     def is_local_curl(seg):
         """curl 이 가리키는 호스트가 전부 로컬일 때만 True (개발용 예외).
 
@@ -446,7 +465,7 @@ if not blocked_reason:
         url_hosts = re.findall(r'\b[a-z][a-z0-9+.-]*://(?:[^\s/@]*@)?([^\s/:?#]+)', seg, re.IGNORECASE)
         bare_hosts = [
             m.group(1)
-            for m in re.finditer(r'(?:^|\s)([A-Za-z0-9.-]+\.[A-Za-z0-9-]+|localhost)(?::\d+)?(?:/\S*)?(?=\s|$)', seg)
+            for m in re.finditer(r'(?:^|\s)([A-Za-z0-9.-]+\.[A-Za-z0-9-]+|localhost)(?::\d+)?(?:/\S*)?(?=\s|$)', without_output_names(seg))
             if not m.group(0).strip().startswith('-')
         ]
         hosts = [h.lower() for h in url_hosts + bare_hosts]

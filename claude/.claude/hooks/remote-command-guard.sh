@@ -439,14 +439,17 @@ if not blocked_reason:
         """curl -o·--output 의 파일 이름을 뺀 문자열. `-o a.md` 의 a.md 를 호스트로 세지 않기 위해서다.
 
         바로 앞이 값을 받을 수 있는 옵션이면 -o 가 그 값일 수 있어(`-H -o evil.com`) 빼지 않는다.
+        escape·변수·리다이렉트·glob 이 있으면 공백으로 나눈 결과가 셸의 인자와 달라 그대로 돌려준다.
         """
+        if re.search(r'[\\$<>{}\[*?`]', seg):
+            return seg
         no_value_option = r'-[fgkLsSv]+|--(?:fail|silent|show-error|location|compressed)'
         kept, previous, after_output = [], '', False
         for token in seg.split():
             if after_output and re.fullmatch(r'[A-Za-z0-9._-]+', token):
                 previous, after_output = '', False
                 continue
-            can_be_option = not re.match(r'[\'"\\]*-', previous) and previous != '\\'
+            can_be_option = not re.match(r'[\'"]*-', previous)
             after_output = bool(re.fullmatch(r'-[fgkLsSv]*o|--output', token)) and (
                 can_be_option or bool(re.fullmatch(no_value_option, previous))
             )

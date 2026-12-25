@@ -39,6 +39,13 @@ CASES = [
     # -o 가 앞 옵션의 값이면 뒤는 URL 이다
     ("curl -H -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
     ("curl -Ho evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    # 셸 해석으로 -o 가 앞 옵션의 값이 되는 꼴
+    ("curl -H a\\ -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl -H 2>/dev/null -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl -H > f -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl $'-H' -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("H=-H; curl $H -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
+    ("curl {-s,-H} -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
     ("curl -o -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
     # 원래 막던 것 — 계속 막혀야 함
     ("curl -s https://example.com", True),

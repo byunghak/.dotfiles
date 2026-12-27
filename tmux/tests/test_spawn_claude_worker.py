@@ -29,6 +29,7 @@ printf '%s\\n' "$CLAUDE_CODE_EFFORT_LEVEL" > "$WORK/claude-effort-env"
 
 def make_work_dir():
     work = tempfile.mkdtemp()
+    os.mkdir(os.path.join(work, ".claude"))
     shutil.copyfile(SCRIPT, os.path.join(work, "spawn-claude-worker.sh"))
     for name, body in (
         ("tmux", FAKE_TMUX),
@@ -45,7 +46,8 @@ def make_work_dir():
 def run_spawn(work, args):
     env = {
         "PATH": f"{work}:{os.environ['PATH']}",
-        "HOME": os.environ["HOME"],
+        # 실제 ~/.claude/worker-effort-ab.tsv 에 시험 줄이 쌓이지 않게 한다
+        "HOME": work,
         "TMUX_PANE": "%1",
         "WORK": work,
     }
@@ -106,17 +108,17 @@ def check_positional_prompt():
     assert received_prompt(work, env) == FIRST_SENTENCE + TRICKY_PROMPT
 
 
-def check_worker_effort_high():
-    """worker 는 env CLAUDE_CODE_EFFORT_LEVEL=high 로 뜬다 — env 는 세션 안 /effort 보다 우선해 덮어쓰기를 막는다"""
+def check_worker_effort_flag():
+    """worker 는 --effort max 로 뜬다 — env 로 주면 subagent 정의의 effort 까지 덮는다"""
     work = make_work_dir()
     result, env = run_spawn(work, ["task"])
     assert result.returncode == 0, result.stderr
     received_prompt(work, env)
     with open(os.path.join(work, "claude-effort-env")) as fh:
-        assert fh.read().strip() == "high"
-    # --effort 는 env 에 가려 효과가 없으므로 함께 넘기지 않는다
+        assert fh.read().strip() == ""
     with open(os.path.join(work, "claude-options")) as fh:
-        assert "--effort" not in fh.read().split("\n")
+        options = fh.read().split("\n")
+    assert options[options.index("--effort") + 1] == "max"
 
 
 def check_missing_prompt_file():
@@ -137,7 +139,7 @@ CHECKS = [
     check_prompt_file,
     check_prompt_file_with_dir,
     check_positional_prompt,
-    check_worker_effort_high,
+    check_worker_effort_flag,
     check_missing_prompt_file,
     check_empty_prompt_file,
 ]

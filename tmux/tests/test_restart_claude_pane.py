@@ -47,16 +47,16 @@ def respawn_command(title, session=SESSION):
 
 
 def check_worker_keeps_env():
-    """worker 는 spawn-claude-worker.sh 로 띄울 때와 같은 env 로 다시 뜬다"""
+    """worker 는 spawn-claude-worker.sh 로 띄울 때와 같은 env·effort 로 다시 뜬다"""
     assert respawn_command("✳ dotfiles-worker-12-topic") == (
-        "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_EFFORT_LEVEL=high "
-        f"claude --resume {SESSION}"
+        "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 "
+        f"claude --effort max --resume {SESSION}"
     )
 
 
 def check_orchestrator_medium():
     assert respawn_command("✳ dotfiles-orchestrator") == (
-        f"CLAUDE_CODE_EFFORT_LEVEL=medium claude --resume {SESSION}"
+        f"claude --effort medium --resume {SESSION}"
     )
 
 

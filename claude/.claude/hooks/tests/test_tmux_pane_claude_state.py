@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-# tmux-pane-claude 의 결정 대기 표시 회귀 테스트. 실행: python3 claude/.claude/hooks/tests/test_tmux_pane_claude_state.py
+# tmux-pane-claude 의 결정 대기 표시·실행 중 agent 수 회귀 테스트. 실행: python3 claude/.claude/hooks/tests/test_tmux_pane_claude_state.py
 # 옵션 값을 이벤트 사이에 이어 가야 하므로 별도 socket 의 진짜 tmux 서버를 쓴다. 쓰던 tmux 서버는 건드리지 않는다
 HOOK = os.environ.get("HOOK_UNDER_TEST") or os.path.join(
     os.path.dirname(os.path.abspath(__file__)), "..", "tmux-pane-claude.sh"
@@ -107,8 +107,41 @@ CASES = [
     ),
 ]
 
+HANDBACK = tool("PostToolUse", "a-1", "SubagentHandback")
 
-def run_case(tmux, env, events):
+AGENT_COUNT_CASES = [
+    # (이름, [(이벤트, 그 뒤 기대 agent 수), ...])
+    (
+        "SubagentStop 뒤에 결과 전달 PostToolUse 가 와도 0",
+        [
+            (tool("PreToolUse", "a-1"), "1"),
+            (tool("PreToolUse", "a-1", "SubagentHandback"), "1"),
+            (subagent_stop("a-1"), "0"),
+            (HANDBACK, "0"),
+        ],
+    ),
+    (
+        "결과 전달 PostToolUse 가 먼저 와도 0, 다른 agent 는 그대로",
+        [
+            (tool("PreToolUse", "a-1"), "1"),
+            (tool("PreToolUse", "b-2"), "2"),
+            (HANDBACK, "1"),
+            (subagent_stop("a-1"), "1"),
+        ],
+    ),
+    (
+        "결과 전달이 실패하거나 전달 뒤 다시 일하면 도는 중으로 셈",
+        [
+            (tool("PreToolUse", "a-1"), "1"),
+            (tool("PostToolUseFailure", "a-1", "SubagentHandback"), "1"),
+            (HANDBACK, "0"),
+            (tool("PreToolUse", "a-1"), "1"),
+        ],
+    ),
+]
+
+
+def run_case(tmux, env, events, option="@claude_state"):
     # 제목에 -worker- 를 넣어 결정 대기 macOS 알림이 뜨지 않게 한다
     pane = tmux("new-window", "-d", "-P", "-F", "#{pane_id}", "sleep 600")
     tmux("select-pane", "-t", pane, "-T", "test-worker-state")
@@ -122,7 +155,7 @@ def run_case(tmux, env, events):
             check=True,
         )
         actual_states.append(
-            tmux("display-message", "-p", "-t", pane, "#{@claude_state}")
+            tmux("display-message", "-p", "-t", pane, f"#{{{option}}}")
         )
     return actual_states
 
@@ -159,9 +192,13 @@ def main():
 
         tmux("new-session", "-d", "-x", "200", "-y", "50", "sleep 600")
         try:
-            for name, events in CASES:
+            all_cases = [(*case, "@claude_state") for case in CASES]
+            all_cases += [
+                (*case, "@claude_agents_running") for case in AGENT_COUNT_CASES
+            ]
+            for name, events, option in all_cases:
                 expected_states = [state for _, state in events]
-                actual_states = run_case(tmux, env, events)
+                actual_states = run_case(tmux, env, events, option)
                 passed = actual_states == expected_states
                 print(f"{'ok' if passed else 'FAIL'}: {name}")
                 if not passed:

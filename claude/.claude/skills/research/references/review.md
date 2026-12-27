@@ -18,7 +18,7 @@
 
 ## ② 독립 조사 2개
 
-- 각자 `anthropic-skills:deep-research` 로 진행한다. 조사 subagent 는 model sonnet
+- 각자 웹 검색과 원문 확인으로 진행한다. 조사 subagent 는 model sonnet
 - 두 조사는 서로의 산출물을 읽지 않는다. 지시서에 명시하고, 산출 경로를 다르게 준다 (`…-research.md`, `…-research-b.md`)
 - 실행 형태
   - 기본: Agent subagent 2개를 한 메시지에서 병렬로 (main 에는 결론만 돌아온다)

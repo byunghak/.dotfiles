@@ -52,7 +52,7 @@ disable-model-invocation: true
 - `python3 <skill>/scripts/changelog.py <지난 확인 버전 또는 설치본에서 7개 아래> <scratchpad>` — 새 절만 출력. 첫 실행이면 설치본 기준 4주(약 10개 버전)
 - 새 절에서 `Added`·`Changed (breaking)`·settings·hook·skill·agent·permission·auto mode·scheduled·memory·worktree 줄을 고른다
 - 문서 확인이 필요한 항목은 `claude-code-guide` agent 에 URL(https://code.claude.com/docs/en/<page>.md)과 질문을 묶어 한 번에 맡긴다. 잘려서 못 읽은 범위는 "미확인" 으로
-- 사용 현황 재료: `/insights`·`skill-doctor` 결과가 이번 주에 있으면 미사용 skill·hook 을 제안 근거로 쓴다 (대화형 명령이라 직접 돌리지 못하면 생략하고 적는다)
+- 사용 현황 재료: `/insights` 결과가 이번 주에 있으면 미사용 skill·hook 을 제안 근거로 쓴다 (대화형 명령이라 직접 돌리지 못하면 생략하고 적는다)
 
 ## ⑤ 대조·제안
 

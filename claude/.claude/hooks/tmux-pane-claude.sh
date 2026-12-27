@@ -197,7 +197,12 @@ if [ "$AGENT_ID" != "-" ]; then
 		;;
 	SubagentStart | PreToolUse) track_agent start ;;
 	PostToolUse | PostToolUseFailure)
-		track_agent start
+		# 결과 전달(SubagentHandback)의 PostToolUse 는 SubagentStop 보다 늦게 온다. 다시 등록하면 끝난 agent 가 계속 남는다
+		if [ "$EVENT" = "PostToolUse" ] && [ "$TOOL_NAME" = "SubagentHandback" ]; then
+			track_agent stop
+		else
+			track_agent start
+		fi
 		# 도구가 끝났으면 권한 요청이 승인됐거나 거부된 뒤 다시 일하는 것이다. 결정 대기 직전 상태(main 의 상태)로 되돌린다
 		release_wait_agent
 		;;

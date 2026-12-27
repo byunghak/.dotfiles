@@ -1,7 +1,6 @@
 {
   "cleanupPeriodDays": 120,
   "env": {
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "claude-opus-5-6",
     "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "90",
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
     "ENABLE_CODE_SECURITY_REVIEW": "0",
@@ -22,18 +21,12 @@
       "Edit(*)",
       "Glob(*)",
       "Grep(*)",
-      "Search(*)",
       "Skill(*)",
       "ToolSearch(*)",
       "NotebookEdit(*)",
       "WebSearch",
       "WebFetch",
       "SendMessage(*)",
-      "TaskCreate(*)",
-      "TaskUpdate(*)",
-      "TaskGet(*)",
-      "TaskList(*)",
-      "TaskOutput(*)",
       "TaskStop(*)",
       "EnterPlanMode(*)",
       "ExitPlanMode(*)",
@@ -49,8 +42,7 @@
       "Bash(git merge --no-edit *)",
       "Bash(tmux send-keys -t %*)",
       "Bash(launchctl bootout gui/501/local.personal.status-report)",
-      "Bash(launchctl print gui/501/local.personal.status-report:*)",
-      "Bash(open https://github.com/*)"
+      "Bash(launchctl print gui/501/local.personal.status-report:*)"
     ],
     "deny": [
       "mcp__claude_ai_Google_Docs",
@@ -138,7 +130,6 @@
     "anthropic-skills:morning": "off",
     "anthropic-skills:pdf": "off",
     "anthropic-skills:pptx": "off",
-    "anthropic-skills:setup-writing-style": "off",
     "anthropic-skills:xlsx": "off",
     "dataviz": "off",
     "loop": "off",
@@ -151,7 +142,20 @@
     "security-review": "user-invocable-only",
     "init": "user-invocable-only",
     "schedule": "user-invocable-only",
-    "workflow-authoring": "user-invocable-only"
+    "workflow-authoring": "user-invocable-only",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:iphone-widget-builder": "off",
+    "anthropic-skills:android-widget-builder": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "claude-approvals": "off",
+    "eval-builder": "off",
+    "anthropic-skills:deep-research": "user-invocable-only",
+    "anthropic-skills:skill-creator": "user-invocable-only",
+    "update-config": "user-invocable-only",
+    "computer-use": "user-invocable-only",
+    "ship-local": "user-invocable-only",
+    "steward": "user-invocable-only",
+    "claude-api": "name-only"
   },
   "deniedMcpServers": [
     {
@@ -189,6 +193,12 @@
     },
     {
       "serverName": "claude.ai Sensor Tower"
+    },
+    {
+      "serverName": "claude.ai Claude Docs"
+    },
+    {
+      "serverName": "claude.ai Google Docs"
     }
   ],
   "hooks": {
@@ -553,20 +563,13 @@
     "hookify@claude-plugins-official": false,
     "swift-lsp@claude-plugins-official": true,
     "clangd-lsp@claude-plugins-official": true,
-    "skill-doctor@anthropic-plugin-directory": true
+    "skill-doctor@anthropic-plugin-directory": false
   },
   "attribution": {
     "pr": ""
   },
   "language": "korean",
-  "alwaysThinkingEnabled": true,
-  "modelSettings": {
-    "claude-opus-5-6": {
-      "effortLevel": "medium"
-    }
-  },
   "autoCompactWindow": 1000000,
-  "skipWorkflowUsageWarning": true,
   "theme": "dark",
   "autoMode": {
     "allow": [
@@ -574,7 +577,6 @@
       "A session-worker (a Claude session whose tmux pane title contains '-worker-') running git add and git commit inside its own git worktree is authorized by the user (12-09): the global CLAUDE.md treats commits inside /work, /github-ship and /write as commit requests, and the orchestrator reviews and merges the worker's PR. This does not cover force push, reset --hard or commits on main.",
       "Running ~/.dotfiles/tmux/claude-pane-ready.sh <pane> is a read-only status query authorized by the user (12-09): it reads the pane's @claude_state option and input line to see whether a worker is idle before the orchestrator closes it. It does not change, approve or interrupt anything in that pane.",
       "세션 묶음 orchestrator 가 자기 tmux pane 에 tmux send-keys 로 '/rename <name>' 과 Enter 만 보내는 것은 허용한다. 다른 텍스트나 키는 허용하지 않는다",
-      "~/.claude/hooks/idle-compact.py 를 작성·Stop hook 으로 등록하는 것은 허용한다 (사용자 10-30 승인). 이 hook 은 tmux pane 이 55분 이상 idle(@claude_state=idle, agent 0, 입력창 빔)이고 캐시가 아직 만료되지 않았을 때 그 pane 에 '/compact' 와 Enter 만 보낸다. 다른 텍스트나 키는 보내지 않는다",
       "Editing the user's Claude Code config under ~/.dotfiles/claude/.claude (settings.json permissions/hooks, hooks/*, skills/*, rules/*) or ~/.claude/settings.local.json, when the user asked for that specific change in this conversation"
     ],
     "soft_deny": [

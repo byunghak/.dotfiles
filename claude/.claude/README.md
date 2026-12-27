@@ -48,7 +48,7 @@ stow claude   # ~/.claude/{CLAUDE.md,settings.json,agents,skills,hooks,rules,ref
 | ------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `architect`         | opus · high     | 설계 결정, 근본 원인 진단                                                                                                        |
 | `code-reviewer`     | opus · high     | 범용 코드 리뷰. Rust diff 면 `references/rust-review-patterns.md` 품질 절, SQL·스키마 diff 면 `references/review-sql.md` 를 읽음 |
-| `security-reviewer` | opus · max      | 보안 취약점 리뷰. Rust diff 면 같은 파일의 보안 절을 읽음                                                                        |
+| `security-reviewer` | opus · high     | 보안 취약점 리뷰. Rust diff 면 같은 파일의 보안 절을 읽음                                                                        |
 | `pm-code-agent`     | opus · high     | 코드 작업 spec 규모 판단·PR 분리                                                                                                 |
 | `pm-write-agent`    | sonnet · medium | 글 주제 범위 판단                                                                                                                |
 | `github-ship`       | sonnet · medium | ship 파이프라인 실행                                                                                                             |

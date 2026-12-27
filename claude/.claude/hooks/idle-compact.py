@@ -20,8 +20,8 @@ import sys
 import time
 from pathlib import Path
 
-# 캐시 TTL(1시간) 전에 compact 가 끝나도록 5분 여유를 둔다
-_IDLE_SECONDS = int(os.environ.get("IDLE_COMPACT_SECONDS", "3300"))
+# Claude Code 자체 idle compact(20만 token 이상이면 약 54분)가 상태 파일 기록 전에 대화를 요약하지 않게 그보다 먼저 돈다
+_IDLE_SECONDS = int(os.environ.get("IDLE_COMPACT_SECONDS", "3000"))
 _CACHE_TTL_SECONDS = int(os.environ.get("IDLE_COMPACT_TTL_SECONDS", "3600"))
 # orchestrator 컨텍스트가 이보다 크면 _LARGE_IDLE_SECONDS 만 기다린다. 5분은 사용자가 답을 읽고 이어 물을 시간이다
 _LARGE_CONTEXT_TOKENS = int(os.environ.get("IDLE_CLEAR_LARGE_TOKENS", "400000"))

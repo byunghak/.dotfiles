@@ -1,7 +1,6 @@
 ---
 name: github-ship
 model: opus
-effort: medium
 allowed-tools: Read, Agent, AskUserQuestion, Bash(git rev-parse:*)
 description: branch → commit → push/PR → review → merge 전체 파이프라인. 디폴트 브랜치면 생성, PR 분리 필요 시 제안, 리뷰 후 머지까지.
 argument-hint: <작업 설명 또는 브랜치명> [--no-merge] [--no-review | --review]

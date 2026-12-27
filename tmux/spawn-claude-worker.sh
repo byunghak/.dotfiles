@@ -70,10 +70,10 @@ else
 fi
 
 # worker 는 effort max 고정: 구현·조사 품질을 token 비용보다 우선한다
-# env 로 주는 이유: --effort 와 달리 세션 안 /effort 보다 우선해, 누가 /effort 를 눌러도 worker 값이 바뀌지 않는다
+# env CLAUDE_CODE_EFFORT_LEVEL 로 주지 않는 이유: env 는 agent 정의의 effort 보다 우선해, worker 안 subagent 가 정의(medium·high)와 관계없이 모두 max 로 돈다
 worker_effort=max
 worker_pane=$(tmux split-window -d "$split_direction" -t "$split_target" -c "$start_dir" -P -F '#{pane_id}' \
-	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_EFFORT_LEVEL=$worker_effort claude -n $worker_name '$quoted_prompt'")
+	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude --effort $worker_effort -n $worker_name '$quoted_prompt'")
 tmux set -p -t "$worker_pane" @claude_effort "$worker_effort"
 # worker 별 effort 기록 (12-23 까지는 high·medium A/B). pane 옵션은 pane 을 닫으면 사라진다
 printf '%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$worker_name" "$worker_effort" "$start_dir" >>"$HOME/.claude/worker-effort-ab.tsv"

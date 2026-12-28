@@ -15,6 +15,9 @@ LONG = " ".join(
 OTHER = " ".join(
     f"{n}일차 배포에서 이미지 크기가 {n * 3}MB 줄었습니다." for n in range(40)
 )
+NEW = " ".join(
+    f"{n}번째 회의에서 담당자가 일정 {n * 5}건을 미뤘습니다." for n in range(80)
+)
 # 문장 절반의 서술어를 바꾼 글
 REVISED = LONG.replace("반환합니다", "돌려보냅니다", 20)
 SHORT = "쓰지 않은 예산은 반환합니다."
@@ -66,6 +69,21 @@ CASES = [
             ("update-page", replace(LONG), True),
             ("update-page", replace(OTHER), True),
             ("update-page", replace(REVISED), False),
+            ("update-page", replace(OTHER), False),
+        ],
+    ),
+    (
+        "멈춘 글에 새 글을 더 길게 붙이면 다시 멈춤",
+        [
+            ("update-page", replace(LONG), True),
+            ("update-page", replace(LONG + OTHER * 3 + NEW), True),
+        ],
+    ),
+    (
+        "멈춘 글을 나눠 올리면 모두 통과",
+        [
+            ("update-page", replace(LONG + OTHER), True),
+            ("update-page", replace(LONG), False),
             ("update-page", replace(OTHER), False),
         ],
     ),

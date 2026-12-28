@@ -46,25 +46,31 @@ def shingles(text: str) -> set[str]:
 
 
 def is_revision(before: str, after: str) -> bool:
-    before_parts, after_parts = shingles(before), shingles(after)
-    smaller = min(len(before_parts), len(after_parts))
-    return len(before_parts & after_parts) >= SAME_TEXT_RATIO * smaller
+    """새로 올리는 글의 절반 이상이 물어본 글에 있던 것인지. 짧은 글에 새 글을 길게 붙이면 False."""
+    after_parts = shingles(after)
+    return len(shingles(before) & after_parts) >= SAME_TEXT_RATIO * len(after_parts)
 
 
 def already_asked(session_id: str, text: str) -> bool:
-    """이 세션에서 물어본 글을 고친 것이면 기록을 지우고 True. 아니면 기록을 남기고 False."""
+    """이 세션에서 물어본 글을 고친 것이면 True. 아니면 기록을 남기고 False.
+
+    나눠서 다시 올려도 통과하도록 기록은 통과할 때 지우지 않고 시간이 지나면 지운다.
+    """
     session = hashlib.sha256(session_id.encode()).hexdigest()[:16]
     folder = os.path.join(tempfile.gettempdir(), "claude-notion-tells", session)
     os.makedirs(folder, mode=0o700, exist_ok=True)
     for name in os.listdir(folder):
         path = os.path.join(folder, name)
-        if time.time() - os.path.getmtime(path) >= RETRY_SECONDS:
-            os.remove(path)
+        try:
+            if time.time() - os.path.getmtime(path) >= RETRY_SECONDS:
+                os.remove(path)
+                continue
+            with open(path, encoding="utf-8") as handle:
+                asked = handle.read()
+        except FileNotFoundError:
+            # 병렬 호출이 만료된 기록을 먼저 지웠다
             continue
-        with open(path, encoding="utf-8") as handle:
-            asked = handle.read()
         if is_revision(asked, text):
-            os.remove(path)
             return True
     name = hashlib.sha256(text.encode()).hexdigest()
     with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:

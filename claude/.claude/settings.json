@@ -214,7 +214,7 @@
         ]
       },
       {
-        "matcher": "Artifact",
+        "matcher": "Artifact|mcp__.*__publish_files",
         "hooks": [
           {
             "type": "command",
@@ -224,6 +224,16 @@
           {
             "type": "command",
             "command": "~/.claude/hooks/artifact-style-guard.py",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*__notion-(create-pages|update-page)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "~/.claude/hooks/notion-tells-check.py",
             "timeout": 5
           }
         ]

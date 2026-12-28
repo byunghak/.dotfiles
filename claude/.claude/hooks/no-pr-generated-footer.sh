@@ -53,8 +53,16 @@ def targets_pr_body(cmd: str) -> bool:
     return bool(re.search(r"\bgh\s+api\b", cmd)) and "pulls" in cmd and bool(writes)
 
 
+# $( 바로 뒤의 grep 계열 명령과 인자. 따옴표 밖의 구분자나 닫는 괄호 앞에서 끝난다
+SUBSTITUTED_GREP = re.compile(
+    r"""\$\(\s*(?:[\w./~-]*/)?(?:grep|egrep|rg)\b(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'"\\;&|()\n])*"""
+)
+
+
 def without_grep_patterns(cmd: str) -> str:
     """grep·rg 조각은 본문 확인용이라 통째로 지운다 (grep -c "Generated with" body.md)"""
+    # "n=$(grep …)" 처럼 따옴표 안에 든 치환은 아래에서 한 인자로 묶이므로 먼저 지운다
+    cmd = SUBSTITUTED_GREP.sub("$(", cmd)
     try:
         # 따옴표 안의 | · ; 는 나누지 않아야 'a|b|Generated with' 가 한 인자로 남는다
         lexer = shlex.shlex(cmd, posix=True, punctuation_chars=";&|\n()<>")

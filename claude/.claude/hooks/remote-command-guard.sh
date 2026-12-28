@@ -122,6 +122,30 @@ def strip_data_args(text):
     return "".join(strip_piece(piece) for piece in pieces)
 
 
+def strip_literal_backticks(text):
+    """치환이 일어나지 않는 backtick(작은따옴표 안, \\` )을 지운다. SQL 표 이름의 backtick 을 명령 치환으로 보지 않기 위해서다.
+
+    따옴표 짝이 맞지 않으면 어디까지가 작은따옴표 안인지 알 수 없어 원문을 돌려준다.
+    """
+    kept, quote, index = [], None, 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\" and quote != "'" and index + 1 < len(text):
+            if text[index + 1] != "`":
+                kept.append(text[index:index + 2])
+            index += 2
+            continue
+        if quote:
+            if char == quote:
+                quote = None
+        elif char in "'\"":
+            quote = char
+        if char != "`" or quote != "'":
+            kept.append(char)
+        index += 1
+    return text if quote else "".join(kept)
+
+
 def split_scratchpad_script_bodies(text):
     """scratchpad 파일에 쓰는 따옴표 heredoc(cat > <scratchpad>/x.sh <<'EOF') 본문을 떼어 (본문을 지운 명령, 본문 목록) 으로 돌려준다.
 
@@ -355,8 +379,8 @@ if not blocked_reason:
         r'\becho\s+.*\$[A-Z_]*API\b',
         r'\becho\s+.*\$[A-Z_]*CREDENTIAL\b',
         r'\becho\s+.*\$(AWS_|OPENAI_|ANTHROPIC_|TELEGRAM_|GITHUB_|SUPABASE_)',
-        # cat > x.env 는 파일에 쓰는 것이라 읽기가 아니다
-        r'\bcat\s+(?!>).*\.env\b',
+        # cat > x.env 는 파일에 쓰는 것이라 읽기가 아니다. .env.example 은 값이 없는 예시 파일이다
+        r'\bcat\s+(?!>).*\.env\b(?!\.example(?![\w.-]))',
         r'\bcat\s+.*\.netrc\b',
         r'\bcat\s+.*credentials\b',
         r'\bcat\s+.*/\.ssh/',
@@ -457,6 +481,13 @@ if not blocked_reason:
             previous = token
         return ' '.join(kept)
 
+    def without_redirect_targets(seg):
+        """`> a.json`·`2>> err.log` 를 뺀 문자열. 쓰는 파일 이름을 호스트로 세지 않기 위해서다.
+
+        앞이 공백이 아니면(`\\>`·`'>'`) 리다이렉트가 아닐 수 있어 빼지 않는다.
+        """
+        return re.sub(r'(?<!\S)\d*>>?\s*[A-Za-z0-9._/-]+(?=\s|$)', '', seg)
+
     def is_local_curl(seg):
         """curl 이 가리키는 호스트가 전부 로컬일 때만 True (개발용 예외).
 
@@ -468,7 +499,7 @@ if not blocked_reason:
         url_hosts = re.findall(r'\b[a-z][a-z0-9+.-]*://(?:[^\s/@]*@)?([^\s/:?#]+)', seg, re.IGNORECASE)
         bare_hosts = [
             m.group(1)
-            for m in re.finditer(r'(?:^|\s)([A-Za-z0-9.-]+\.[A-Za-z0-9-]+|localhost)(?::\d+)?(?:/\S*)?(?=\s|$)', without_output_names(seg))
+            for m in re.finditer(r'(?:^|\s)([A-Za-z0-9.-]+\.[A-Za-z0-9-]+|localhost)(?::\d+)?(?:/\S*)?(?=\s|$)', without_output_names(without_redirect_targets(seg)))
             if not m.group(0).strip().startswith('-')
         ]
         hosts = [h.lower() for h in url_hosts + bare_hosts]
@@ -543,8 +574,8 @@ if not blocked_reason:
     if runs_at_command(injection_commands):
         blocked_reason = "명령 주입 패턴 감지"
 if not blocked_reason:
+    backtick_substitution = r'`[^`]*\$\([^)]+\)[^`]*`'
     injection_patterns = [
-        r'`[^`]*\$\([^)]+\)[^`]*`',
         # 뒤에 따옴표·| 가 붙으면 정규식 alternation('a|bash') 이지 셸로의 파이프가 아니다
         # 뒤에 따옴표·|·\| 가 붙으면 정규식 alternation 이다. | bash <스크립트 파일> 은 stdin 이 아니라 파일을 실행한다 (-s·-c 는 stdin·문자열 실행이라 제외)
         r'\|\s*(?:ba|z|da|k)?sh\b(?![\'"|\w-])(?!\\\|)(?!(?:\s+-[abd-rt-z]+)*\s+[\w./~][\w./~-]*\.(?:sh|bash|zsh)(?:\s|$))',
@@ -558,6 +589,10 @@ if not blocked_reason:
     if shell_c_runs_substitution(command):
         blocked_reason = "명령 주입 패턴 감지"
         matched_pattern = "sh -c 인자 안의 $( 또는 `"
+    # 안쪽 셸에 넘긴 문자열은 작은따옴표 안의 backtick 도 실행되므로 원문을 본다
+    backtick_text = cmd_lower if launches_nested_command else strip_literal_backticks(strip_data_args(command))
+    if not blocked_reason and record_match(backtick_substitution, backtick_text, flags=0):
+        blocked_reason = "명령 주입 패턴 감지"
     for pat in ([] if blocked_reason else injection_patterns):
         if record_match(pat, cmd_lower, flags=0):
             blocked_reason = "명령 주입 패턴 감지"

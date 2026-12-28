@@ -61,9 +61,12 @@ alias c="claude"
 alias cr="caffeinate -i claude remote-control"
 
 # confirm before overwriting something
-alias cp="cp -i"
-alias mv="mv -i"
 alias rm="rm -i"
+# Claude Code 의 Bash 도구는 확인 프롬프트에 답할 수 없어 timeout 까지 멈춘다
+if [[ -z "$CLAUDECODE" ]]; then
+  alias cp="cp -i"
+  alias mv="mv -i"
+fi
 
 # env
 # xargs 는 따옴표·공백이 든 값을 깨뜨리므로 shell 이 직접 읽게 한다

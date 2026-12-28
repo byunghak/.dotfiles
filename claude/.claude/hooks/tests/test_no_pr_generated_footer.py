@@ -27,10 +27,40 @@ CASES = [
         f"rg -n 'x\\|Generated with' {CLEAN} || gh pr create --title t --body-file {CLEAN}",
         False,
     ),
+    # $( ) 안의 grep 검색어 — 따옴표로 감싸도 허용
+    (
+        f"echo \"n=$(grep -c 'Generated with' {CLEAN})\"; gh pr create --title t --body-file {CLEAN}",
+        False,
+    ),
+    (
+        f"[ \"$(grep -c 'Generated with' {CLEAN})\" = 0 ] && gh pr edit 12 --body-file {CLEAN}",
+        False,
+    ),
+    (
+        f'echo "n=$(grep -cE "a|Generated with" {CLEAN} | head -1)"; gh pr create --title t --body-file {CLEAN}',
+        False,
+    ),
     # 원래 막던 것 — 계속 막혀야 함
     ('gh pr create --title t --body "본문 Generated with Claude Code"', True),
     (f"gh pr create --title t --body-file {MARKED}", True),
     ('grep -q x b.md; gh pr create --title t --body "Generated with X"', True),
+    # $(grep …) 를 지워도 같은 치환 안의 뒤 명령과 본문은 계속 본다
+    (
+        'gh pr create --title t --body "$(grep -v x b.md; echo Generated with X)"',
+        True,
+    ),
+    (
+        'gh pr create --title t --body "$(grep -c x b.md) Generated with X"',
+        True,
+    ),
+    ("gh pr create --title t --body \"$(printf 'Generated with X')\"", True),
+    ("gh pr create --title t --body \"$(grep . <<<'Generated with X')\"", True),
+    ("gh pr create --title t --body 'use $(grep -c x b.md Generated with X'", True),
+    ("gh pr create --title t --body \"$(grep-x 'Generated with X')\"", True),
+    (
+        f"echo \"$(grep -c 'Generated with' {MARKED})\"; gh pr create --title t --body-file {MARKED}",
+        True,
+    ),
 ]
 
 

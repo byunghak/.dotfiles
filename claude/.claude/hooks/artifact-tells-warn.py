@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse(Artifact) hook: publish 할 .html 의 화면 글에 AI 티 구조 패턴이 있으면 경고만 한다.
+"""PreToolUse(Artifact·publish_files) hook: publish 할 .html 의 화면 글에 AI 티 구조 패턴이 있으면 경고만 한다.
 
 deny 하지 않는다. 걸린 패턴 이름·줄 수만 additionalContext 로 알려 쓴 모델이 ai-tells.md 의 Artifact 절로 고치게 한다.
 예외·파일 없음은 출력 없이 통과(fail-open).
@@ -8,9 +8,13 @@ deny 하지 않는다. 걸린 패턴 이름·줄 수만 additionalContext 로 �
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from html.parser import HTMLParser
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "lib"))
+from artifact_pages import published_pages
 
 # worker- 는 worker-pool 같은 기술 이름 오탐이라 제외
 WORK_TERMS = re.compile(
@@ -99,15 +103,10 @@ def findings(html: str) -> list[str]:
 def main() -> None:
     try:
         data = json.load(sys.stdin)
-        if data.get("tool_name") != "Artifact":
+        pages = published_pages(data)
+        if not pages:
             return
-        tool_input = data.get("tool_input") or {}
-        if tool_input.get("action", "publish") != "publish":
-            return
-        path = str(tool_input.get("file_path") or "")
-        if not path.endswith(".html") or tool_input.get("asset"):
-            return
-        with open(path, encoding="utf-8") as handle:
+        with open(pages[0], encoding="utf-8") as handle:
             found = findings(handle.read())
         if not found:
             return

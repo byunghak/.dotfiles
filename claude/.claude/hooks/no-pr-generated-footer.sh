@@ -53,9 +53,9 @@ def targets_pr_body(cmd: str) -> bool:
     return bool(re.search(r"\bgh\s+api\b", cmd)) and "pulls" in cmd and bool(writes)
 
 
-# $( 바로 뒤의 grep 계열 명령과 인자. 따옴표 밖의 구분자나 닫는 괄호 앞에서 끝난다
+# $( 바로 뒤의 grep 계열 명령과 인자. 뒤에 파이프나 닫는 괄호가 와야 맞고, 본문을 만들 수 있는 입력 리다이렉트(<)가 있으면 맞지 않는다
 SUBSTITUTED_GREP = re.compile(
-    r"""\$\(\s*(?:[\w./~-]*/)?(?:grep|egrep|rg)\b(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'"\\;&|()\n])*"""
+    r"""\$\(\s*(?:[\w./~-]*/)?(?:grep|egrep|rg)(?=\s)(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'"\\;&|()<\n])*(?=[|)])"""
 )
 
 

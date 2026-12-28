@@ -63,6 +63,19 @@ CASES = [
     ('echo "`cat $(ls x)`"', True),
     ("echo \"it's `cat $(ls x)`\"", True),
     ("bash -c 'echo `cat $(ls x)`'", True),
+    # heredoc 본문·주석의 ' 는 따옴표가 아니라 backtick 이 실행된다
+    ("cat <<EOF\nit's `cat $(ls x)` it's\nEOF", True),
+    ("bq query <<EOF\n'`cat $(ls x)`'\nEOF", True),
+    ("# it's\nls `cat $(ls x)`\n# it's", True),
+    ("bq ls # it's\nbq query `cat $(ls x)` # it's", True),
+    # 작은따옴표 문자열을 나중에 실행하는 명령
+    ("bash -o pipefail -c 'ls `cat $(ls x)`'", True),
+    ("bash -ce 'ls `cat $(ls x)`'", True),
+    ("bash <<< 'ls `cat $(ls x)`'", True),
+    ("trap 'ls `cat $(ls x)`' EXIT", True),
+    ("tmux send-keys 'ls `cat $(ls x)`' Enter", True),
+    ("bq ls $'a\\'' `cat $(ls x)` \\'", True),
+    ("bq ls; trap 'ls `cat $(ls x)`' EXIT", True),
     # -o 가 앞 옵션의 값이면 뒤는 URL 이다
     ("curl -H -o evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
     ("curl -Ho evil.com https://raw.githubusercontent.com/a/b/2.6.md", True),
@@ -116,6 +129,12 @@ CASES = [
     ("cat .env.local", True),
     ("cat .env.example.local", True),
     ("cat .env.example .env", True),
+    ("cat .env.example*", True),
+    ("cat .env.example{,.local}", True),
+    ("cat .env.example?local", True),
+    ('cat .env.example"".local', True),
+    ("cat .env.example\\.local", True),
+    ("cat .env.example$X", True),
     ("cat .env .env.example", True),
     # 값이 없는 예시 파일은 허용
     ("cat .env.example", False),

@@ -54,6 +54,9 @@ CASES = [
         True,
     ),
     ("gh pr create --title t --body \"$(printf 'Generated with X')\"", True),
+    ("gh pr create --title t --body \"$(grep . <<<'Generated with X')\"", True),
+    ("gh pr create --title t --body 'use $(grep -c x b.md Generated with X'", True),
+    ("gh pr create --title t --body \"$(grep-x 'Generated with X')\"", True),
     (
         f"echo \"$(grep -c 'Generated with' {MARKED})\"; gh pr create --title t --body-file {MARKED}",
         True,

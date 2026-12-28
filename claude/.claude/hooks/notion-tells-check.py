@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """PreToolUse(Notion create-pages·update-page) hook: 긴 한국어 글은 올리기 전에 한 번 멈춰 번역투를 확인하게 한다.
 
-점검 목록을 읽고도 직역 비유가 그대로 올라간 일이 있어, 확인할 질문을 거부 사유에 직접 적는다.
-같은 대상에 다시 부르면 통과한다. 예외는 출력 없이 통과(fail-open).
+확인할 질문을 거부 사유에 직접 적어, 점검 목록이 문맥에 없어도 확인할 수 있게 한다.
+그 글을 고쳐서, 또는 그대로 다시 부르면 통과한다. 예외는 출력 없이 통과(fail-open).
 """
 
 from __future__ import annotations
@@ -20,6 +20,8 @@ HANGUL = re.compile(r"[가-힣]")
 # 짧은 수정까지 멈추면 왕복이 늘어, 문단 몇 개 이상인 글만 본다
 MIN_HANGUL = 400
 RETRY_SECONDS = 30 * 60
+# 주제가 같은 다른 글도 조각이 0.4 넘게 겹칠 수 있어 절반을 기준으로 한다. 많이 고쳐 이보다 낮으면 한 번 더 멈춘다
+SAME_TEXT_RATIO = 0.5
 REASON = (
     "올리기 전 번역투 확인(이 글에 한 번만 멈춘다). ~/.claude/references/ai-tells.md 의 '번역투'·'처음 읽는 사람' 절을 "
     "기준으로 제목·표 칸·그림 문구까지 한 문장씩 본다. "
@@ -37,25 +39,42 @@ def new_text(tool_input: dict) -> str:
     return "\n".join(part for part in parts if isinstance(part, str))
 
 
-def target_key(tool_input: dict) -> str:
-    """고쳐서 다시 불러도 같은 값이 되도록 본문이 아니라 대상으로 만든다."""
-    if tool_input.get("page_id"):
-        return str(tool_input["page_id"])
-    pages = tool_input.get("pages") or []
-    return json.dumps([tool_input.get("parent"), len(pages)], sort_keys=True)
+def shingles(text: str) -> set[str]:
+    """공백을 뺀 4글자 조각. 문장 몇 개를 고쳐도 대부분 그대로 남는다."""
+    compact = re.sub(r"\s+", "", text)
+    return {compact[start : start + 4] for start in range(len(compact) - 3)}
 
 
-def already_asked(session_id: str, key: str) -> bool:
-    """물어본 기록이 있으면 지우고 True. 없으면 기록을 남기고 False."""
-    folder = os.path.join(tempfile.gettempdir(), "claude-notion-tells")
-    os.makedirs(folder, exist_ok=True)
-    name = hashlib.sha256(f"{session_id}\n{key}".encode()).hexdigest()
-    path = os.path.join(folder, name)
-    if os.path.exists(path) and time.time() - os.path.getmtime(path) < RETRY_SECONDS:
-        os.remove(path)
-        return True
-    with open(path, "w", encoding="utf-8"):
-        os.utime(path)
+def is_revision(before: str, after: str) -> bool:
+    """새로 올리는 글의 절반 이상이 물어본 글에 있던 것인지. 짧은 글에 새 글을 길게 붙이면 False."""
+    after_parts = shingles(after)
+    return len(shingles(before) & after_parts) >= SAME_TEXT_RATIO * len(after_parts)
+
+
+def already_asked(session_id: str, text: str) -> bool:
+    """이 세션에서 물어본 글을 고친 것이면 True. 아니면 기록을 남기고 False.
+
+    나눠서 다시 올려도 통과하도록 기록은 통과할 때 지우지 않고 시간이 지나면 지운다.
+    """
+    session = hashlib.sha256(session_id.encode()).hexdigest()[:16]
+    folder = os.path.join(tempfile.gettempdir(), "claude-notion-tells", session)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    for name in os.listdir(folder):
+        path = os.path.join(folder, name)
+        try:
+            if time.time() - os.path.getmtime(path) >= RETRY_SECONDS:
+                os.remove(path)
+                continue
+            with open(path, encoding="utf-8") as handle:
+                asked = handle.read()
+        except FileNotFoundError:
+            # 병렬 호출이 만료된 기록을 먼저 지웠다
+            continue
+        if is_revision(asked, text):
+            return True
+    name = hashlib.sha256(text.encode()).hexdigest()
+    with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+        handle.write(text)
     return False
 
 
@@ -67,9 +86,10 @@ def main() -> None:
         tool_input = data.get("tool_input") or {}
         if tool_input.get("parent") == "memory":
             return
-        if len(HANGUL.findall(new_text(tool_input))) < MIN_HANGUL:
+        text = new_text(tool_input)
+        if len(HANGUL.findall(text)) < MIN_HANGUL:
             return
-        if already_asked(str(data.get("session_id") or ""), target_key(tool_input)):
+        if already_asked(str(data.get("session_id") or ""), text):
             return
         print(
             json.dumps(

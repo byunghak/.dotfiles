@@ -10,7 +10,7 @@ def published_pages(data: dict) -> list[str]:
     if tool_name == "Artifact":
         if tool_input.get("action", "publish") != "publish":
             return []
-        if tool_input.get("asset") or tool_input.get("type_url"):
+        if tool_input.get("asset"):
             return []
         paths = [tool_input.get("file_path")]
     elif tool_name.endswith("__publish_files"):

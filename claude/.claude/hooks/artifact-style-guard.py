@@ -31,7 +31,7 @@ def main() -> None:
     try:
         data = json.load(sys.stdin)
         pages = published_pages(data)
-        if not pages:
+        if not pages or (data.get("tool_input") or {}).get("type_url"):
             return
         with open(pages[0], encoding="utf-8") as handle:
             html = handle.read()

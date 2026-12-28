@@ -100,6 +100,10 @@ CASES = [
         lambda: run("<p>worker 가</p>", extra={"action": "read"}) == "",
     ),
     ("action 없음은 publish 로 검사", lambda: warned(run("<p>worker 가</p>"))),
+    (
+        "type_url 게시도 검사",
+        lambda: warned(run("<p>worker 가</p>", extra={"type_url": "https://x/y"})),
+    ),
     ("publish_files 도 검사", lambda: warned(run_publish_files("<p>worker 가</p>"))),
     ("html 아님 통과", lambda: run("worker 가", name="page.md") == ""),
     ("다른 tool 통과", lambda: run("<p>worker 가</p>", tool_name="Write") == ""),

@@ -44,6 +44,24 @@ def warned(out, needle=""):
     return data["hookEventName"] == "PreToolUse" and needle in data["additionalContext"]
 
 
+def run_publish_files(html):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "page.html")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(html)
+        payload = {
+            "tool_name": "mcp__claude-artifacts__publish_files",
+            "tool_input": {"files": [{"as": "index.html", "path": path}]},
+        }
+        return subprocess.run(
+            [sys.executable, HOOK],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+
+
 SAME_COL = table([["항목", "판정"], ["a", "일치"], ["b", "일치"], ["c", "일치"]])
 DIFF_COL = table([["항목", "판정"], ["a", "일치"], ["b", "불일치"], ["c", "일치"]])
 
@@ -82,6 +100,7 @@ CASES = [
         lambda: run("<p>worker 가</p>", extra={"action": "read"}) == "",
     ),
     ("action 없음은 publish 로 검사", lambda: warned(run("<p>worker 가</p>"))),
+    ("publish_files 도 검사", lambda: warned(run_publish_files("<p>worker 가</p>"))),
     ("html 아님 통과", lambda: run("worker 가", name="page.md") == ""),
     ("다른 tool 통과", lambda: run("<p>worker 가</p>", tool_name="Write") == ""),
     ("파일 없음 통과", lambda: run("", write=False) == ""),

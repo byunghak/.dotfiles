@@ -33,6 +33,30 @@ def run(html, extra=None, name="page.html", write=True):
     return result.stdout
 
 
+def run_publish_files(html, served_as="index.html"):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "page.html")
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(html)
+        payload = {
+            "tool_name": "mcp__claude-artifacts__publish_files",
+            "tool_input": {
+                "files": [
+                    {"as": "style.css", "path": os.path.join(tmp, "style.css")},
+                    {"as": served_as, "path": path},
+                ]
+            },
+        }
+        result = subprocess.run(
+            [sys.executable, HOOK],
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+        )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
 def denied(out):
     return json.loads(out)["hookSpecificOutput"]["permissionDecision"] == "deny"
 
@@ -48,6 +72,18 @@ def test_none_passes():
 def test_missing_denied():
     out = run(PLAIN)
     assert denied(out) and "template.html" in out
+
+
+def test_publish_files_missing_denied():
+    assert denied(run_publish_files(PLAIN))
+
+
+def test_publish_files_marked_passes():
+    assert run_publish_files(MARKED) == ""
+
+
+def test_publish_files_type_content_passes():
+    assert run_publish_files(PLAIN, "deck/slide-1.html") == ""
 
 
 def test_type_url_passes():

@@ -14,6 +14,7 @@ description: 세션 묶음의 worker·design 세션으로 시작했을 때 쓴�
   - 오래 걸리는 검사(`/work` Step 5 PR 마무리 명령, `github-ship` 의 codex 리뷰): foreground 로 돌린다. 함께 돌리라는 것은 같은 메시지에 나란히 부르는 것으로 대신한다
   - `clear-claude-pane.sh` (자기 pane `/clear`): foreground 로 부르면 턴이 끝나지 않아 idle 을 기다리다 실패한다. `tmux run-shell -b "~/.dotfiles/tmux/clear-claude-pane.sh $TMUX_PANE '<이어갈 prompt>'"` 로 tmux 에 맡기고(`$TMUX_PANE` 은 Bash 에서 펼쳐 넘긴다) 턴을 끝낸다
   - 여러 subagent 를 동시에(`research` compare 등): 한 메시지에 Agent 를 여럿 부른다
+- effort 정의가 없는 내장 agent(`Explore`·`general-purpose`)를 `model: "opus"` 로 부를 때는 `effort: "high"` 를 함께 준다. 안 주면 worker 의 max 를 물려받는다. Agent 도구에 `effort` 칸이 없으면 그대로 부른다
 
 - Workers find their orchestrator in `ListAgents` by name prefix. Route decisions outside the worker column of the 결정 규칙표 as `결정 필요: <질문 1개>` with options and a recommendation, then wait; ask the user directly only if no orchestrator is active. 권장안이 따르는 기준(RC·DESIGN·decision-log 절, 기준 구현 동작)을 `기준: <절>` 한 줄로 붙인다 — orchestrator 가 결정 규칙표 셋째 칸으로 바로 정할 수 있게. 기준이 없으면 `기준: 없음` 으로 적는다.
   - 기능·계약·설계 선택의 `결정 필요` 는 보내기 전에 두 조사를 끝내고 선택지마다 결과를 붙인다. ① 연동된 상대 쪽 동작(클라이언트 worker 는 서버, 서버 worker 는 클라이언트) — 값의 출처와 상대 쪽이 같은 칸·기능을 어떻게 쓰는지. 상대 저장소 조사는 그쪽 orchestrator 에 요청한다 ② 기준 구현과 업계 대형 구현 비교 — 비교 대상은 프로젝트 `.claude/references/orchestrator.md` 에 있다. 못 본 것은 `미확인` 으로 적고, 선택지마다 `상대 쪽(서버|클라이언트): 같음/다름/미확인 · 기준 구현: 같음/다름/미확인` 을 붙인다. 머지·삭제 같은 실행 승인에는 붙이지 않는다 (11-29 사용자)

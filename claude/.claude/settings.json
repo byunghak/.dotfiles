@@ -580,6 +580,7 @@
   },
   "language": "korean",
   "autoCompactWindow": 1000000,
+  "bashOutputMaxChars": 16000,
   "theme": "dark",
   "autoMode": {
     "allow": [

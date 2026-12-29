@@ -18,7 +18,7 @@
   - 프로젝트 추가 관점이 있으면 프로젝트 추가 파일대로
 - 경로 리뷰어(경로→리뷰어 표의 리뷰어, `security-reviewer` 포함)가 하나라도 붙는 PR 은 관점을 버그·형제 일관성 2개로, 추가+삭제 300줄 초과면 설계를 더해 3개 (경로 리뷰어와 체크리스트가 겹친다 — 관점 지적의 24% 가 같은 파일 ±3줄을 경로 리뷰어도 지적). 테스트·설계 조건은 아래 표보다 이 줄이 우선한다
 - 경로 리뷰어가 없는 작은 PR 은 관점을 한두 개로 (토큰 절감 — 리뷰 에이전트가 PR 당 5개·각 120k~220k 이던 일): 추가+삭제 50줄 초과 300줄 이하면 버그 1개, 새 분기·조건 표가 있으면 테스트를 더해 2개. 설계는 다음 PR 이 이 PR 의 API·계약을 쓰거나 공개 API 를 바꿀 때만 더한다. 300줄 초과는 버그·설계 2개에, 새 분기·조건 표가 있을 때만 테스트를 더한다 (테스트 관점이 가장 오래 걸렸다 — 10일 82회 12.4h, high 2건)
-- 호출 effort (토큰 절감): 버그·보안·성능 관점은 `code-reviewer`(정의 `high`), 설계·테스트·형제 일관성 관점은 `code-reviewer-medium`(정의 `medium`)으로 띄운다. Agent 도구에 effort 칸이 없는 세션이 있어 호출 인자로는 낮춰지지 않는다 (7일 Agent 호출 2,106회 중 medium 0회)
+- 호출 effort (토큰 절감): 버그·보안·성능 관점은 `code-reviewer`(정의 `high`), 설계·테스트·형제 일관성 관점은 `code-reviewer-medium`(정의 `medium`)으로 띄운다. effort 는 호출 인자 대신 agent 정의로 정한다. Agent 도구에 effort 칸이 없는 세션이 있기 때문이다
 - 신뢰도 75 필터는 `~/.claude/agents/github-ship.md` Phase 4 를 따른다
 - 프롬프트: diff 범위 `<base>..HEAD`, worktree 경로, 관점 1개, 마무리 검증 로그 경로들(precheck·selfmut 포함)
 - 보고 형식은 경로별 리뷰어와 같게 요구한다: 맨 위 `판정: PASS | NEEDS ATTENTION | FAIL` (FAIL = critical/high 1건 이상, NEEDS ATTENTION = medium 이하만), 지적은 `[critical|high|medium|low] file:line`, PR 이 바꾸지 않은 줄이면 끝에 `(범위 밖)`

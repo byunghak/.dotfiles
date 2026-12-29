@@ -264,7 +264,9 @@ def command_segments(text):
     return [re.sub(r'\s+', ' ', wrapper.sub('', seg)).strip() for seg in segments if seg.strip()]
 
 
-segments = command_segments(command)
+# python 의 set(...) 은 괄호에서 잘려 단독 set(환경변수 덤프)으로 보인다. 셸 명령 set 뒤에는 괄호가 붙지 않으므로 이름만 지운다
+# 괄호는 남겨 안쪽 글자가 전처럼 별도 조각으로 검사되게 한다
+segments = command_segments(re.sub(r'\bset\(', '(', command))
 
 # 다른 명령을 문자열로 받아 실행하는 구조가 있으면 조각 맨 앞만 봐서는 안쪽 명령을 놓친다
 # (bash -c "curl …", find -exec rm …, eval, parallel, watch, su -c). 이때는 예전처럼 문자열 전체에서 맞춘다 — 오탐보다 우회가 더 나쁘다

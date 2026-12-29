@@ -87,6 +87,8 @@ def test_start_condition(
         ("❯\u00a0\x1b[2m색을 닫지 않은 자동 제안", True),
         ("❯\u00a0사용자가 쓰던 글", False),
         ("\x1b[39m❯\u00a0쓰던 글\x1b[2m 자동 완성\x1b[22m", False),
+        ("❯\u00a0\x1b[2m자동 제안\x1b[0;1m굵게 쓴 글", False),
+        ("❯\u00a0쓰던 글\n  ❯ \x1b[2m들여쓴 줄\x1b[0m", False),
     ],
 )
 def test_prompt_empty_ignores_dim_suggestion(

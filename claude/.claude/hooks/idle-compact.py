@@ -40,7 +40,8 @@ _STATUS_FILE = "@claude_status_file"
 # flush 턴이 이 안에 끝나지 않으면(사용자가 끼어듦 등) clear·compact 모두 하지 않는다
 _FLUSH_TIMEOUT_SECONDS = 600
 _CLEAR_SCRIPT = Path.home() / ".dotfiles/tmux/clear-claude-pane.sh"
-_DIM_TEXT = re.compile(r"\x1b\[2m.*?(?:\x1b\[(?:0|22)m|$)")
+# tmux 는 흐림 끝과 다음 꾸밈을 ESC[0;1m 처럼 합쳐 낸다. 끝을 놓치면 뒤에 쓴 글까지 지운다
+_DIM_TEXT = re.compile(r"\x1b\[2m.*?(?:\x1b\[(?:0|22)(?:;[0-9;]*)?m|$)")
 _ANSI_COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -115,16 +116,12 @@ def _prompt_empty(pane: str) -> bool:
     screen = subprocess.run(
         ["tmux", "capture-pane", "-p", "-e", "-t", pane], capture_output=True, text=True
     ).stdout
-    prompt_lines = [
-        line for line in map(_typed_text, screen.splitlines()) if line.startswith("❯")
+    typed_lines = [
+        _ANSI_COLOR.sub("", _DIM_TEXT.sub("", line)) for line in screen.splitlines()
     ]
-    return bool(prompt_lines) and prompt_lines[-1] == "❯"
-
-
-def _typed_text(line: str) -> str:
-    without_dim = _DIM_TEXT.sub("", line)
-    # 입력창의 '❯' 뒤에는 NBSP 가 붙는다. \s 는 NBSP 도 지운다
-    return re.sub(r"\s", "", _ANSI_COLOR.sub("", without_dim))
+    prompt_lines = [line for line in typed_lines if line.startswith("❯")]
+    # 입력창의 '❯' 뒤에는 NBSP 가 붙는다. strip 은 NBSP 도 지운다
+    return bool(prompt_lines) and prompt_lines[-1].strip() == "❯"
 
 
 def _last_context_tokens(transcript: str) -> int:

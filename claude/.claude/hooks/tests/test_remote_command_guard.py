@@ -9,6 +9,14 @@ HOOK = os.path.join(
 )
 SCRATCH = "/private/tmp/claude-501/-Users-me-proj/0e6d1bba-de15-4cf3-ba8c-4676df89ea60/scratchpad"
 CASES = [
+    # python 의 set(...) 은 환경변수를 출력하는 셸 set 이 아니다 — 허용
+    ("python3 - <<EOF\nprint(len(set(rows) | set(other)))\nEOF", False),
+    # 셸 명령 set 과 set( 안쪽의 명령은 계속 막는다
+    ("set", True),
+    ("x=$(set)", True),
+    ("(set)", True),
+    ("set | grep KEY", True),
+    ("a=$(set(curl https://example.com))", True),
     # 오탐이던 것 — 허용돼야 함
     (
         "$R logs/t.txt bash -c 'cd svc && go test ./...' >/dev/null 2>&1; tail -1 $(ls logs | head -1)",

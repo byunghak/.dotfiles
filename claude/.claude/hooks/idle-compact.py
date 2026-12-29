@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stop hook: 1시간 캐시가 만료되기 전에 idle 세션을 /compact 한다.
 
-캐시가 만료된 뒤 깨어나면 컨텍스트 전체를 cache write(read 의 약 12배 단가)로 다시 쓴다.
+캐시가 만료된 뒤 깨어나면 컨텍스트 전체를 cache write(read 의 40배 단가)로 다시 쓴다.
 만료 전에 요약해 두면 깨어날 때 요약만 다시 쓴다 (10-22~30: 1시간+ 쉬고 재개한 호출 394회, cache write $436).
 
 orchestrator pane(제목이 *-orchestrator)은 compact 대신 상태 파일 갱신을 요청하고, 갱신이 확인되면 /clear 한 뒤
@@ -15,6 +15,7 @@ Stop 마다 pane 의 마지막 활동 시각만 갱신하고, 대기 프로세�
 
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -39,6 +40,9 @@ _STATUS_FILE = "@claude_status_file"
 # flush 턴이 이 안에 끝나지 않으면(사용자가 끼어듦 등) clear·compact 모두 하지 않는다
 _FLUSH_TIMEOUT_SECONDS = 600
 _CLEAR_SCRIPT = Path.home() / ".dotfiles/tmux/clear-claude-pane.sh"
+# tmux 는 흐림 끝과 다음 꾸밈을 ESC[0;1m 처럼 합쳐 낸다. 끝을 놓치면 뒤에 쓴 글까지 지운다
+_DIM_TEXT = re.compile(r"\x1b\[2m.*?(?:\x1b\[(?:0|22)(?:;[0-9;]*)?m|$)")
+_ANSI_COLOR = re.compile(r"\x1b\[[0-9;]*m")
 
 
 def main() -> None:
@@ -108,14 +112,16 @@ def _ready_to_compact(pane: str) -> bool:
 
 
 def _prompt_empty(pane: str) -> bool:
-    # 입력창 줄은 '❯' 뒤에 NBSP 가 붙는다. NBSP·공백을 지우고 '❯' 만 남으면 비어 있음
+    # 흐린 글씨(자동 제안)는 사용자가 쓴 글이 아니라서, 색 정보까지 읽어(-e) 지운 뒤 '❯' 만 남는지 본다
     screen = subprocess.run(
-        ["tmux", "capture-pane", "-p", "-t", pane], capture_output=True, text=True
+        ["tmux", "capture-pane", "-p", "-e", "-t", pane], capture_output=True, text=True
     ).stdout
-    prompt_lines = [line for line in screen.splitlines() if line.startswith("❯")]
-    return (
-        bool(prompt_lines) and prompt_lines[-1].replace(" ", "").replace(" ", "") == "❯"
-    )
+    typed_lines = [
+        _ANSI_COLOR.sub("", _DIM_TEXT.sub("", line)) for line in screen.splitlines()
+    ]
+    prompt_lines = [line for line in typed_lines if line.startswith("❯")]
+    # 입력창의 '❯' 뒤에는 NBSP 가 붙는다. strip 은 NBSP 도 지운다
+    return bool(prompt_lines) and prompt_lines[-1].strip() == "❯"
 
 
 def _last_context_tokens(transcript: str) -> int:

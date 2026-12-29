@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import subprocess
 import time
 from pathlib import Path
 
@@ -76,6 +77,34 @@ def test_start_condition(
         pass
 
     assert actions == expected
+
+
+@pytest.mark.parametrize(
+    ("prompt_line", "expected"),
+    [
+        ("❯\u00a0", True),
+        ("\x1b[39m❯\u00a0\x1b[2m이어서 진행해줘\x1b[0m", True),
+        ("❯\u00a0\x1b[2m색을 닫지 않은 자동 제안", True),
+        ("❯\u00a0사용자가 쓰던 글", False),
+        ("\x1b[39m❯\u00a0쓰던 글\x1b[2m 자동 완성\x1b[22m", False),
+        ("❯\u00a0\x1b[2m자동 제안\x1b[0;1m굵게 쓴 글", False),
+        ("❯\u00a0쓰던 글\n  ❯ \x1b[2m들여쓴 줄\x1b[0m", False),
+    ],
+)
+def test_prompt_empty_ignores_dim_suggestion(
+    monkeypatch: pytest.MonkeyPatch, prompt_line: str, expected: bool
+) -> None:
+    spec = importlib.util.spec_from_file_location("idle_compact", _HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    screen = f"❯ 앞서 보낸 글\n답변\n{prompt_line}\n상태줄"
+    monkeypatch.setattr(
+        hook.subprocess,
+        "run",
+        lambda *_args, **_kwargs: subprocess.CompletedProcess([], 0, stdout=screen),
+    )
+
+    assert hook._prompt_empty("%0") is expected
 
 
 def _transcript(tokens: int, compacted: bool) -> str:

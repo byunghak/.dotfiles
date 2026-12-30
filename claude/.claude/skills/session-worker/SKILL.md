@@ -14,6 +14,8 @@ description: 세션 묶음의 worker·design 세션으로 시작했을 때 쓴�
   - 오래 걸리는 검사(`/work` Step 5 PR 마무리 명령, `github-ship` 의 codex 리뷰): foreground 로 돌린다. 함께 돌리라는 것은 같은 메시지에 나란히 부르는 것으로 대신한다
   - `clear-claude-pane.sh` (자기 pane `/clear`): foreground 로 부르면 턴이 끝나지 않아 idle 을 기다리다 실패한다. `tmux run-shell -b "~/.dotfiles/tmux/clear-claude-pane.sh $TMUX_PANE '<이어갈 prompt>'"` 로 tmux 에 맡기고(`$TMUX_PANE` 은 Bash 에서 펼쳐 넘긴다) 턴을 끝낸다
   - 여러 subagent 를 동시에(`research` compare 등): 한 메시지에 Agent 를 여럿 부른다
+- 조사 중 다른 저장소의 동작을 판단해야 하면(어떻게 처리하나·구현이 끝났나·어느 버전부터인가) 그 저장소 코드를 직접 조사하지 않고, subagent 에도 시키지 않는다. 자기 orchestrator 에 `다른 저장소 확인 요청: <질문> — <왜 필요한지>` 를 보내고, 그 칸은 `확인 중` 으로 두고 나머지를 계속한다. orchestrator 가 담당 orchestrator 에 넘긴다.
+  - 파일·태그·PR 상태 조회 한두 번은 직접 한다. 그 저장소 담당 orchestrator 가 떠 있지 않다는 답을 받으면 읽기 조사는 직접 한다
 - effort 정의가 없는 내장 agent(`Explore`·`general-purpose`)를 `model: "opus"` 로 부를 때는 `effort: "high"` 를 함께 준다. 안 주면 worker 의 max 를 물려받는다. Agent 도구에 `effort` 칸이 없으면 그대로 부른다
 
 - Workers find their orchestrator in `ListAgents` by name prefix. Route decisions outside the worker column of the 결정 규칙표 as `결정 필요: <질문 1개>` with options and a recommendation, then wait; ask the user directly only if no orchestrator is active. 권장안이 따르는 기준(RC·DESIGN·decision-log 절, 기준 구현 동작)을 `기준: <절>` 한 줄로 붙인다 — orchestrator 가 결정 규칙표 셋째 칸으로 바로 정할 수 있게. 기준이 없으면 `기준: 없음` 으로 적는다.

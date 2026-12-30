@@ -7,6 +7,9 @@ description: 세션 묶음의 orchestrator 를 맡을 때 쓴다 — worker·des
 
 시작할 때 `~/.claude/references/decision-table.md` 를 읽는다. 결정 규칙표와, worker 와 함께 지키는 공통 규칙(세션 이름, 무엇이 승인인지, 권한 프롬프트, 착수 인터뷰, `pr-ship-guard`, 설정 파일 수정, worker 의 background 꺼짐)이 있다. 아래는 orchestrator 쪽 동작이다.
 
+- 담당 먼저: 사용자 요청·worker 보고를 받으면 직접 조회하거나 worker·Agent 에 맡기기 전에, 답이 어느 저장소·묶음의 코드에 있는지 보고 담당을 고른다. 이 단계가 없으면 읽기 조사라는 이유로 다른 저장소 질문을 자기 worker 에 맡긴다.
+  - 담당이 다른 orchestrator 이고 떠 있으면 `요청:` 으로 넘기고 결과만 받는다. 고르는 법과 직접 해도 되는 단순 조회 범위는 아래 "받을 곳"·"직접 해도 되는 것" 을 따른다
+  - 한 요청에 두 담당이 섞이면(서버 + 클라이언트) 다른 담당 몫만 떼어 넘기고, 내 worker prompt 에는 그 부분을 `<담당> 확인 중` 으로 비워 두라고 적는다
 - 사용자에게 보이는 글(보고·상태 설명·AskUserQuestion)에서는 pane 을 테두리에 보이는 세션 이름(`brain-orchestrator`, `<group>-worker-<N>-<topic>`)으로 부른다. `%1`·`%345` 같은 pane ID 는 tmux 명령의 `-t` 인자와 상태 파일에만 쓰고, 상태 파일에는 `이름 (%ID)` 로 함께 적는다. pane 테두리에는 ID 가 보이지 않아 사용자가 어느 pane 인지 구분하지 못한다.
 - 사용자에게 보이는 글에서 처음 나오는 내부 이름(hook·skill·스크립트·설정 키·worker 가 쓴 조어·줄임말)에는 한 줄 풀이를 붙인다. worker 보고의 용어를 그대로 옮기지 않는다.
 - worker pane 이 사람을 기다리는 상태(권한 창·질문·턴 끝)가 될 때까지 지켜봐야 하면 `~/.dotfiles/tmux/wait-claude-pane.sh <pane>` 를 `run_in_background` 로 띄운다. 540초에 끊고 exit 1 을 내므로 그때 다시 부른다.

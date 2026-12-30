@@ -5,6 +5,7 @@ import json
 import subprocess
 import time
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -79,6 +80,156 @@ def test_start_condition(
     assert actions == expected
 
 
+_RESUME = {
+    "type": "user",
+    "origin": {"kind": "human"},
+    "message": {
+        "content": "/a/status.md 를 먼저 읽고 이어서 orchestrator 를 맡는다. 직전 대화"
+    },
+}
+_CLEAR = {
+    "type": "user",
+    "message": {"content": "<command-name>/clear</command-name>"},
+}
+
+
+@pytest.mark.parametrize(
+    ("entries", "expected"),
+    [
+        ([], False),
+        (
+            [
+                {
+                    "type": "user",
+                    "isMeta": True,
+                    "message": {"content": "Base directory for this skill: /a"},
+                }
+            ],
+            False,
+        ),
+        ([{"type": "user", "message": {"content": [{"type": "tool_result"}]}}], False),
+        (
+            [
+                {
+                    "type": "user",
+                    "origin": {"kind": "human"},
+                    "message": {"content": "[idle-clear] 정리"},
+                }
+            ],
+            False,
+        ),
+        (
+            [
+                {
+                    "type": "user",
+                    "origin": {"kind": "human"},
+                    "message": {"content": "네"},
+                }
+            ],
+            True,
+        ),
+        (
+            [
+                {
+                    "type": "user",
+                    "isMeta": True,
+                    "origin": {"kind": "peer"},
+                    "message": {"content": "보고"},
+                }
+            ],
+            True,
+        ),
+        (
+            [
+                {
+                    "type": "attachment",
+                    "attachment": {
+                        "type": "queued_command",
+                        "origin": {"kind": "human"},
+                        "prompt": "추가",
+                    },
+                }
+            ],
+            True,
+        ),
+        (
+            [
+                {
+                    "type": "assistant",
+                    "message": {
+                        "content": [{"type": "tool_use", "name": "AskUserQuestion"}]
+                    },
+                }
+            ],
+            True,
+        ),
+        (
+            [
+                {
+                    "type": "user",
+                    "message": {"content": "<command-name>/work</command-name>"},
+                }
+            ],
+            True,
+        ),
+        (
+            [
+                {
+                    "type": "user",
+                    "isMeta": True,
+                    "message": {"content": "[예약 확인] 보고"},
+                }
+            ],
+            True,
+        ),
+    ],
+)
+def test_active_since_clear(
+    tmp_path: Path, entries: list[dict[str, object]], expected: bool
+) -> None:
+    hook = _load_hook()
+    resumed = tmp_path / "resumed.jsonl"
+    resumed.write_text(
+        "\n".join(json.dumps(entry) for entry in [_CLEAR, _RESUME, *entries])
+    )
+
+    assert hook._active_since_clear(str(resumed)) is expected
+
+
+def test_active_when_not_resumed_by_idle_clear(tmp_path: Path) -> None:
+    transcript = tmp_path / "session.jsonl"
+    transcript.write_text(json.dumps(_CLEAR))
+
+    assert _load_hook()._active_since_clear(str(transcript)) is True
+
+
+def test_unchanged_orchestrator_is_left_alone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    hook = _load_hook()
+    transcript = tmp_path / "session.jsonl"
+    usage = {
+        "type": "assistant",
+        "message": {"content": [], "usage": {"input_tokens": 95_000}},
+    }
+    transcript.write_text("\n".join(json.dumps(e) for e in [_CLEAR, _RESUME, usage]))
+    options = {
+        "@claude_idle_since": str(int(time.time() - 51 * 60)),
+        "@claude_idle_transcript": str(transcript),
+        "@claude_state": "idle",
+    }
+    actions: list[str] = []
+    monkeypatch.setattr(hook, "_get_option", lambda _pane, name: options.get(name, ""))
+    monkeypatch.setattr(hook, "_unset_option", lambda _pane, name: actions.append(name))
+    monkeypatch.setattr(hook, "_pane_title", lambda _pane: _ORCHESTRATOR)
+    monkeypatch.setattr(hook, "_prompt_empty", lambda _pane: True)
+    monkeypatch.setattr(hook, "_send_line", lambda _pane, text: actions.append(text))
+
+    hook._wait_and_compact("%0")
+
+    assert actions == ["@claude_idle_waiter"]
+
+
 @pytest.mark.parametrize(
     ("prompt_line", "expected"),
     [
@@ -105,6 +256,13 @@ def test_prompt_empty_ignores_dim_suggestion(
     )
 
     assert hook._prompt_empty("%0") is expected
+
+
+def _load_hook() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("idle_compact", _HOOK)
+    hook = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(hook)
+    return hook
 
 
 def _transcript(tokens: int, compacted: bool) -> str:

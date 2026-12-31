@@ -38,3 +38,6 @@ skills-lock.json
 
 # 회사 예시가 든 skill references (~/.dotfiles-work 로의 symlink)
 claude/.claude/skills/share-message/references
+# setup.sh 가 거는 회사 skill link (~/.dotfiles-work)
+/claude/.claude/skills/status-report
+/claude/.claude/skills/pr-overlap

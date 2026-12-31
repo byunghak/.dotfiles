@@ -23,6 +23,7 @@ brew "terminal-notifier"  # 결정 대기 알림, 누르면 그 pane 으로 이�
 brew "shfmt"
 brew "ruff"
 brew "stylua"
+brew "typescript-language-server"  # Claude Code LSP plugin (TypeScript)
 
 # Git / DevOps
 brew "gh"             # GitHub CLI (PR, issue, workflow)

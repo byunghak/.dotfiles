@@ -33,6 +33,9 @@ stow_modules() {
 	done
 }
 
+# ~/.claude 가 없으면 stow 가 폴더 전체를 이 repo 로 link 해, Claude 실행 데이터가 public repo 안에 쌓인다
+mkdir -p "$HOME/.claude"
+
 # 공통 모듈
 stow_modules claude git lazygit nvim tmux zsh
 
@@ -51,11 +54,19 @@ ok "완료"
 DOTFILES_WORK="$HOME/.dotfiles-work"
 if [[ -d "$DOTFILES_WORK" ]]; then
 	title "회사 전용 설정 (dotfiles-work)"
-	if stow --no-folding --restow -d "$DOTFILES_WORK" -t "$HOME" zsh git claude bin scripts; then
-		ok "stow 완료"
-	else
-		info "stow 실패 — 건너뜁니다"
-	fi
+	# 한 번에 넘기면 하나만 충돌해도 전부 취소되므로 패키지마다 따로 건다
+	for m in zsh git claude bin scripts; do
+		if stow --no-folding --restow -d "$DOTFILES_WORK" -t "$HOME" "$m"; then
+			info "stow: $m"
+		else
+			info "stow 실패: $m — 건너뜁니다"
+		fi
+	done
+	# ~/.claude/skills 는 이 repo 로의 link 라 stow 가 회사 skill 을 넣지 못한다. 직접 link 를 건다
+	for skill in "$DOTFILES_WORK"/claude/.claude/skills/*(N/); do
+		link="$DOTFILES/claude/.claude/skills/${skill:t}"
+		[[ -e "$link" || -L "$link" ]] || ln -s "$skill" "$link"
+	done
 	if [[ "$OS" == "Darwin" ]] && ! brew bundle --file="$DOTFILES_WORK/Brewfile.work"; then
 		info "일부 회사 패키지 설치 실패 — 건너뜁니다"
 	fi

@@ -30,18 +30,19 @@ function sessions() {
 
   local selected
   selected=$(
-    find "$projects_dir" -name "*.jsonl" 2>/dev/null | while read -r path; do
-      local ts
-      ts=$(stat -f "%m" "$path" 2>/dev/null || stat -c "%Y" "$path" 2>/dev/null) || continue
-      echo "$ts $path"
-    done | sort -rn | head -40 | while read -r ts path; do
-      local session_id=$(basename "$path" .jsonl)
+    # 변수 이름으로 path 를 쓰면 zsh 에서 PATH 가 덮여 명령을 찾지 못한다
+    # maxdepth 2: 더 깊은 곳의 subagent 기록은 resume 할 수 없다
+    local ts date file
+    find "$projects_dir" -maxdepth 2 -name "*.jsonl" 2>/dev/null | while read -r file; do
+      ts=$(stat -f "%m" "$file" 2>/dev/null || stat -c "%Y" "$file" 2>/dev/null) || continue
+      echo "$ts $file"
+    done | sort -rn | head -40 | while read -r ts file; do
+      local session_id=$(basename "$file" .jsonl)
       local title="—"
       [[ -f "$titles_dir/$session_id" ]] && title=$(< "$titles_dir/$session_id")
-      local date
       date=$(date -r "$ts" "+%y/%m/%d %H:%M" 2>/dev/null || date -d "@$ts" "+%y/%m/%d %H:%M")
       # 프로젝트 이름: 인코딩된 경로의 마지막 세그먼트
-      local project=$(basename "$(dirname "$path")" | sed 's/^-//' | awk -F- '{print $NF}')
+      local project=$(basename "$(dirname "$file")" | sed 's/^-//' | awk -F- '{print $NF}')
       printf "%s  [%-10s]  %-25s  %s\n" "$date" "$project" "$title" "$session_id"
     done | fzf --reverse --no-sort --prompt="resume> " --height=40%
   )

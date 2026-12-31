@@ -21,6 +21,17 @@ telemetry/
 todos/
 usage-data/
 statsig/
+/chrome/
+/daemon*
+/jobs/
+/logs/
+/security/
+/security.log
+/session-state/
+/sessions/
+/settings.local.json*
+/state/
+/teams/
 
 # claude.ai 가 재동기화하는 스킬 — 로컬 자산이 아니다
 skills/synced/

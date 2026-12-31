@@ -8,6 +8,8 @@ unset _zsh_conf
 
 # PATH 설정 (eval 없이 직접 추가)
 [[ -d /opt/homebrew/bin ]] && export PATH="/opt/homebrew/bin:$PATH"
+# ~/.local/bin 의 claude 래퍼(회사 settings 를 넘김)가 homebrew 의 claude 보다 먼저 잡히게 한다
+[[ -d $HOME/.local/bin ]] && export PATH="$HOME/.local/bin:$PATH"
 [[ -d $HOME/.volta/bin ]] && export VOLTA_HOME="$HOME/.volta" && export PATH="$VOLTA_HOME/bin:$PATH"
 [[ -d $HOME/.cargo/bin ]] && export PATH="$HOME/.cargo/bin:$PATH"
 # brew rustup은 shim을 ~/.cargo/bin이 아닌 자체 prefix에 둔다 (cargo/rustc/rust-analyzer)

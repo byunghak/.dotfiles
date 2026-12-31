@@ -19,7 +19,7 @@ effort_flag=
 case $(tmux display-message -p -t "$pane_id" '#{pane_title}') in
 *-worker-*)
 	env_prefix="CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 "
-	effort_flag=" --effort max"
+	effort_flag=" --effort high"
 	;;
 *-orchestrator*) effort_flag=" --effort medium" ;;
 esac

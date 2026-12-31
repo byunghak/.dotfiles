@@ -109,7 +109,7 @@ def check_positional_prompt():
 
 
 def check_worker_effort_flag():
-    """worker 는 --effort max 로 뜬다 — env 로 주면 subagent 정의의 effort 까지 덮는다"""
+    """worker 는 --effort high 로 뜬다 — env 로 주면 subagent 정의의 effort 까지 덮는다"""
     work = make_work_dir()
     result, env = run_spawn(work, ["task"])
     assert result.returncode == 0, result.stderr
@@ -118,7 +118,7 @@ def check_worker_effort_flag():
         assert fh.read().strip() == ""
     with open(os.path.join(work, "claude-options")) as fh:
         options = fh.read().split("\n")
-    assert options[options.index("--effort") + 1] == "max"
+    assert options[options.index("--effort") + 1] == "high"
 
 
 def check_missing_prompt_file():

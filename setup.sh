@@ -63,10 +63,17 @@ if [[ -d "$DOTFILES_WORK" ]]; then
 		fi
 	done
 	# ~/.claude/skills 는 이 repo 로의 link 라 stow 가 회사 skill 을 넣지 못한다. 직접 link 를 건다
+	# 상대 경로여야 한다. 절대 경로 link 가 패키지 안에 있으면 stow 가 그 패키지를 취소한다
+	link_work() {
+		[[ -e "$2" || -L "$2" ]] || ln -s "$1" "$2" || info "link 실패: $2 — 건너뜁니다"
+	}
+	skills_dir="$DOTFILES/claude/.claude/skills"
 	for skill in "$DOTFILES_WORK"/claude/.claude/skills/*(N/); do
-		link="$DOTFILES/claude/.claude/skills/${skill:t}"
-		[[ -e "$link" || -L "$link" ]] || ln -s "$skill" "$link"
+		link_work "../../../../.dotfiles-work/claude/.claude/skills/${skill:t}" "$skills_dir/${skill:t}"
 	done
+	if [[ -d "$DOTFILES_WORK/claude/skills/share-message/references" ]]; then
+		link_work ../../../../../.dotfiles-work/claude/skills/share-message/references "$skills_dir/share-message/references"
+	fi
 	if [[ "$OS" == "Darwin" ]] && ! brew bundle --file="$DOTFILES_WORK/Brewfile.work"; then
 		info "일부 회사 패키지 설치 실패 — 건너뜁니다"
 	fi

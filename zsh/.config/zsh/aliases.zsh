@@ -31,12 +31,10 @@ function sessions() {
   local selected
   selected=$(
     # 변수 이름으로 path 를 쓰면 zsh 에서 PATH 가 덮여 명령을 찾지 못한다
-    # maxdepth 2: 더 깊은 곳의 subagent 기록은 resume 할 수 없다
+    # 최근 40개만 고른다. 더 깊은 폴더의 subagent 기록은 resume 할 수 없어 뺀다
     local ts date file
-    find "$projects_dir" -maxdepth 2 -name "*.jsonl" 2>/dev/null | while read -r file; do
+    for file in "$projects_dir"/*/*.jsonl(Nom[1,40]); do
       ts=$(stat -f "%m" "$file" 2>/dev/null || stat -c "%Y" "$file" 2>/dev/null) || continue
-      echo "$ts $file"
-    done | sort -rn | head -40 | while read -r ts file; do
       local session_id=$(basename "$file" .jsonl)
       local title="—"
       [[ -f "$titles_dir/$session_id" ]] && title=$(< "$titles_dir/$session_id")

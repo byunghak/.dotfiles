@@ -69,9 +69,9 @@ else
 	split_direction=-h
 fi
 
-# worker 는 effort max 고정: 구현·조사 품질을 token 비용보다 우선한다
-# env CLAUDE_CODE_EFFORT_LEVEL 로 주지 않는 이유: env 는 agent 정의의 effort 보다 우선해, worker 안 subagent 가 정의(medium·high)와 관계없이 모두 max 로 돈다
-worker_effort=max
+# worker 는 effort high 고정: max 는 비용이 약 4배인데 다시 돌려도 나오는 품질 차이를 찾지 못했다
+# env CLAUDE_CODE_EFFORT_LEVEL 로 주지 않는 이유: env 는 agent 정의의 effort 보다 우선해, worker 안 subagent 가 정의(medium·high)와 관계없이 모두 같은 값으로 돈다
+worker_effort=high
 worker_pane=$(tmux split-window -d "$split_direction" -t "$split_target" -c "$start_dir" -P -F '#{pane_id}' \
 	"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 claude --effort $worker_effort -n $worker_name '$quoted_prompt'")
 tmux set -p -t "$worker_pane" @claude_effort "$worker_effort"
